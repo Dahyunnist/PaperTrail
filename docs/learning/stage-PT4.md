@@ -138,4 +138,6 @@ PT4 ACL 定向回归：42 passed。全仓回归：86 passed；单独运行被排
 
 ## 检索 JSONL 查询标识隐私（2026-11-30）
 
-静态审计确认 `/api/search.jsonl` 输出固定检索元数据字段，不输出正文、标题或路径；已有回归覆盖 A/B ACL 与来源换版后旧 SHA 不再导出，本轮未运行这些会建合成索引的测试。发现可选 `query_id` 由请求参数原样回显，可被滥用携带任意文本或秘密。现在保留可关联性但只导出其 SHA-256。纯内存回归验证原值不回显且映射确定；`tests/test_pt4_jsonl_export_privacy.py`：**1 passed**。本检查针对 retrieval-only JSONL；不把包含问题、答案和已核验证据摘录的 answer-eval JSONL 宣称为无内容导出。未读 PDF、gold 或索引，未调用模型。
+审计确认 `/api/search.jsonl` 只输出检索元数据，不输出正文、标题或路径；发现可选 `query_id` 原样回显任意调用方文本。现改为输出其 SHA-256，并补纯内存映射测试及路由回归，防止实现接线漏掉脱敏。`tests/test_pt4_jsonl_export_privacy.py` 与 `test_jsonl_search_export_hashes_caller_supplied_query_id`：各 **1 passed**。
+
+本轮另跑 9 项既有合成集成回归：stdio MCP 注入身份与 A/B scope；MCP direct reads/resources collection ACL；collection search/direct read ACL；reconcile 更新/删除后的版本可见性；替换/删除后旧 citation 失效及增量重建；web/MCP 旧版本隐藏；search JSONL ACL、正文省略及旧 SHA 过滤。9 项全部通过。测试自动创建的数据留在新的 `.tmp/pt4-synthetic-1977f703990441a9a0c65139e55cd3d9/` 和 `.tmp/pt4-export-bc3e609b1bd84010ba0f30feef64bcf3/`，均未清理；不涉及用户文档或现有索引。本检查针对 retrieval-only JSONL；answer-eval JSONL 仍包含人工评审所需的问题、答案和已核验证据摘录。未读 PDF、gold 或索引内容，未调用模型。

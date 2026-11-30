@@ -331,6 +331,21 @@ def test_jsonl_search_export_applies_acl_and_omits_content(tmp_path):
     assert "alpha-only-needle" not in response_a.get_data(as_text=True)
 
 
+def test_jsonl_search_export_hashes_caller_supplied_query_id(tmp_path):
+    database, _rows = _indexed_library(tmp_path)
+    supplied_id = "synthetic-secret-token-for-export-check"
+    response = _local_demo_app(database).test_client().get(
+        f"/api/search.jsonl?q=collection%20evidence&query_id={supplied_id}")
+
+    body = response.get_data(as_text=True)
+    records = [json.loads(line) for line in body.splitlines()]
+    assert records
+    assert all(row["query_id"] == hashlib.sha256(supplied_id.encode()).hexdigest()
+               for row in records)
+    assert supplied_id not in body
+    assert "alpha-only-needle" not in body
+
+
 def test_jsonl_search_export_omits_stale_source_after_hash_changes(tmp_path):
     database, rows = _indexed_library(tmp_path)
     pdf = tmp_path / "papers" / "alpha.pdf"
