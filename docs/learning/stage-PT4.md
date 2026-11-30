@@ -99,3 +99,11 @@ PT4 ACL 定向回归：42 passed。全仓回归：86 passed；单独运行被排
 三篇人工编写合成来源的内存夹具覆盖同指标并列、指标定义不一致、支持与反对观点并存、缺来源拒绝、跨论文来源错配、缺不可比原因和矩阵缺格。`tests/test_s4.py`：**2 passed**。此处只验数据契约；不计算真实指标、不核实真实 span、不提供持久化比较表 UI，也不作生产质量声明。未读取真实 PDF、gold 或索引，未调用模型。
 
 真实五题跨论文验收仍因 PT-1 双人标注暂停而未通过。该合成契约不能替代人工来源校验或语义仲裁。
+
+## 换版、ACL 与答案评测导出复核（2026-11-30）
+
+复核来源换版/删除后旧引用失效、MCP `search_papers` 与 resources/direct evidence、Web 引文定位及 owner-scoped 人工评测导出。合成回归先发现 Web 评测导出只用 `isinstance(page, int)`，把 JSON `true` 当页码 1，随后在读取阶段误报来源缺失 404。现在显式拒绝布尔页码，并返回无效证据引用 409。
+
+定向命令 `tests/test_access_control.py tests/test_mcp_stdio_auth_boundary.py`：**25 passed**。覆盖全组 ACL、MCP stdio、换版/删除失效、答案导出来源/引文验证与人工审阅归属；全用临时合成来源和数据库，无私人 PDF/gold、模型或远端写入。
+
+此修复只规范合成与应用输入错误分类，不代表部署身份/MCP host 验收通过。PT-1 标注仍暂停，PT-2/3 真实文献质量关口未通过。

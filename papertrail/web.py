@@ -196,7 +196,8 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
                 for item in evidence_rows:
                     sha = item.get("sha256")
                     page = item.get("pdf_page")
-                    if not isinstance(sha, str) or not isinstance(page, int):
+                    if (not isinstance(sha, str) or not isinstance(page, int)
+                            or isinstance(page, bool)):
                         return jsonify({"error": "invalid evidence reference"}), 409
                     try:
                         metadata = document_metadata(app.config["DATABASE"], sha, g.principal)

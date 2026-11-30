@@ -437,6 +437,24 @@ def test_answer_eval_jsonl_rejects_expired_claim_source(tmp_path):
     assert response.status_code == 404
 
 
+def test_answer_eval_jsonl_rejects_boolean_page_number(tmp_path):
+    database, _pdf = _qa_claim_fixture(tmp_path)
+    conn = open_database(database)
+    try:
+        row = conn.execute("SELECT evidence_json FROM qa_claims WHERE claim_id='claim-fixture'").fetchone()
+        evidence = json.loads(row["evidence_json"])
+        evidence["support_evidence"][0]["pdf_page"] = True
+        conn.execute("UPDATE qa_claims SET evidence_json=? WHERE claim_id='claim-fixture'",
+                     (json.dumps(evidence),))
+        conn.commit()
+    finally:
+        conn.close()
+    response = _local_demo_app(database).test_client().get(
+        "/api/answer-eval/answer-eval-fixture.jsonl")
+    assert response.status_code == 409
+    assert response.json["error"] == "invalid evidence reference"
+
+
 def test_answer_eval_jsonl_truncates_long_evidence_snippet(tmp_path):
     database, rows = _indexed_library(tmp_path)
     pdf = tmp_path / "papers" / "alpha.pdf"
