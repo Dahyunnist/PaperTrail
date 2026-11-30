@@ -60,3 +60,40 @@ def test_acceptance_gate_blocks_missing_or_invalid_answerability(answerability):
     assert result["status"] == "blocked"
     assert result["accuracy"] is None
     assert "answerability_invalid:SYN-01" in result["issues"]
+
+
+@pytest.mark.parametrize("malformed", ["annotation", "evidence_span"])
+def test_acceptance_gate_blocks_non_object_rows_without_crashing(malformed):
+    annotations, spans = _fixture()
+    if malformed == "annotation":
+        annotations = [None]
+        expected_issue = "annotation_row_invalid"
+    else:
+        spans = [None]
+        expected_issue = "evidence_span_invalid"
+
+    result = assess_acceptance("synthetic_fixture", annotations, spans)
+
+    assert result["status"] == "blocked"
+    assert result["accuracy"] is None
+    assert expected_issue in result["issues"]
+
+
+@pytest.mark.parametrize("malformed", ["annotations_container", "evidence_container", "span_task_id"])
+def test_acceptance_gate_blocks_malformed_evidence_inputs(malformed):
+    annotations, spans = _fixture()
+    if malformed == "annotations_container":
+        annotations = None
+        expected_issue = "annotations_invalid"
+    elif malformed == "evidence_container":
+        spans = None
+        expected_issue = "evidence_spans_invalid"
+    else:
+        spans[0]["task_id"] = []
+        expected_issue = "evidence_span_task_id_invalid"
+
+    result = assess_acceptance("synthetic_fixture", annotations, spans)
+
+    assert result["status"] == "blocked"
+    assert result["accuracy"] is None
+    assert expected_issue in result["issues"]

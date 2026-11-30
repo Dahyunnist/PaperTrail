@@ -108,3 +108,7 @@ flowchart LR
 逐题结果已有 `false_refusal` / `unsupported_claim` 分类，但汇总缺少对应比率，无法直接比较这些失败。新增 `false_refusal_rate`，分母仅为预期可回答题；新增 `unsupported_claim_case_rate`，分母为全部评测题，统计出现至少一条被拒 claim 的题目。保留原 `false_answer_rate` 定义为预期不可回答题中实际返回已接受 claim 的比例。纯内存合成分类测试覆盖 partial、false refusal、failed 和 unsupported claim；相关四个测试文件共 **21 passed**。指标只补报表口径，不表示真实质量变化；未调用模型。
 
 本轮边界说明：审计命令误读取 `evals/pt3-synthetic-gold-20261023.jsonl` 前两行；定向套件中的既有 `tests/test_pt3_adversarial_synthetic.py` 在 pytest 临时目录生成并读取合成 PDF。均非私人资料，但前者超出本轮“不读 gold”的要求；后续本轮未再读取任何 gold 或 PDF。
+
+## 2026-11-30 readiness 畸形行失败关闭
+
+只审纯数据 gate 时发现，annotation 或 evidence span 列表若含非对象行会抛 `AttributeError`，而非返回 `blocked`。先用 `None` 合成行复现两条崩溃路径；现在对无效容器、非对象行与错误 span task ID 记录明确 issue 并失败关闭。只运行纯内存 `tests/test_acceptance_gate.py`：**15 passed**；未运行会碰 PDF/gold 的评测。此前误读合成 gold 的记录保留，PT-1 仍暂停。
