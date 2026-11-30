@@ -57,6 +57,12 @@ PT3-SYN-05 保留已核实样本量，并明确缺少中位随访时长。PT3-SY
 
 PT-3 真实 20 题逐 claim 支持/矛盾/不足复核仍未完成，依赖 PT-1 两位标注者独立标注与仲裁；PT-1 继续暂停。本次合成验证不代表真实语义质量通过。
 
+## 2026-11-30 双标与证据 readiness gate
+
+新增 `papertrail.acceptance_gate.assess_acceptance` 纯数据预检：必须有 gold 来源、每题不同 annotator/reviewer 且 review 状态 approved；可答题必须有 SHA、有效页码、短引文及上游页/原文校验标志。缺任一项返回 `blocked`、issues 和 `accuracy: null`。完整合成输入返回 `ready` 并明确 `synthetic_only: true`；该工具不读取文献、不打分，也不替代真实 span verifier。
+
+`tests/test_acceptance_gate.py tests/test_pt1_human_csv_import.py tests/test_evaluate_run.py tests/test_pt3_citation_failure_paths.py`：**35 passed**。回归覆盖完整 synthetic fixture 与缺 gold 来源、双标、页码、原文校验、evidence span、未通过 review 的拒绝。PT-1 双标仍暂停；PT-2/3 真实准确率不报告，真实 20 题逐 claim gate 未通过。
+
 主要失败：PT3-SYN-03 的 6 分钟与 25% 计算正确、引用也有效，但模型把“medicine delivery”语境中的 `delivery time` 译成“分娩时间”。自动支持审查通过了错误措辞。人工结果因此低于自动完整覆盖：仅 3/5 可回答题完全正确。该六题数据是本次一次性诊断集，后续不能再当作未触碰测试集。
 
 ## 架构
