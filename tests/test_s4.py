@@ -140,3 +140,24 @@ def test_comparison_matrix_requires_sources_and_preserves_incompatible_conflicti
 def test_comparison_matrix_rejects_unhashable_ids_as_contract_errors(papers, dimensions):
     with pytest.raises(ValueError, match="paper_ids|dimensions"):
         validate_comparison_matrix(papers, dimensions, [], {})
+
+
+@pytest.mark.parametrize("malformed", ["cells_container", "evidence_container", "cell_row",
+                                       "cell_paper_id", "evidence_id"])
+def test_comparison_matrix_rejects_malformed_cell_inputs(malformed):
+    cell = {"paper_id": "paper-a", "dimension": "effect", "status": "comparable",
+            "value": "12 units", "evidence_ids": ["span-a"]}
+    cells, spans = [cell], {"span-a": {}}
+    if malformed == "cells_container":
+        cells = None
+    elif malformed == "evidence_container":
+        spans = None
+    elif malformed == "cell_row":
+        cells = [None]
+    elif malformed == "cell_paper_id":
+        cells = [dict(cell, paper_id=[])]
+    else:
+        cells = [dict(cell, evidence_ids=[[]])]
+
+    with pytest.raises(ValueError):
+        validate_comparison_matrix(["paper-a"], ["effect"], cells, spans)

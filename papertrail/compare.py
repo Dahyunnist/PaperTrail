@@ -30,17 +30,26 @@ def validate_comparison_matrix(paper_ids: list[str], dimensions: list[str],
         raise ValueError("dimensions must be unique nonempty strings")
     if len(dimensions) != len(set(dimensions)):
         raise ValueError("dimensions must be unique nonempty strings")
+    if not isinstance(cells, list):
+        raise ValueError("cells must be a list")
+    if not isinstance(evidence_spans, dict):
+        raise ValueError("evidence_spans must be an object")
     expected = {(paper_id, dimension) for paper_id in paper_ids for dimension in dimensions}
     seen: set[tuple[str, str]] = set()
     normalized = []
     for cell in cells:
+        if not isinstance(cell, dict):
+            raise ValueError("matrix cells must be objects")
         paper_id, dimension = cell.get("paper_id"), cell.get("dimension")
+        if (not isinstance(paper_id, str) or not paper_id.strip()
+                or not isinstance(dimension, str) or not dimension.strip()):
+            raise ValueError("matrix cell IDs must be nonempty strings")
         key = (paper_id, dimension)
         if key not in expected or key in seen:
             raise ValueError("matrix cell is unknown or duplicated")
         seen.add(key)
         status = cell.get("status")
-        if status not in COMPARABILITY:
+        if not isinstance(status, str) or status not in COMPARABILITY:
             raise ValueError("cell status must be comparable or not_comparable")
         reason = cell.get("reason")
         if status == "not_comparable" and (not isinstance(reason, str) or not reason.strip()):
@@ -55,6 +64,8 @@ def validate_comparison_matrix(paper_ids: list[str], dimensions: list[str],
             raise ValueError("every matrix cell requires source EvidenceSpan")
         spans = []
         for span_id in span_ids:
+            if not isinstance(span_id, str) or not span_id.strip():
+                raise ValueError("every matrix cell requires source EvidenceSpan")
             span = evidence_spans.get(span_id)
             if (not isinstance(span, dict) or span.get("paper_id") != paper_id
                     or not isinstance(span.get("version_id"), str) or not span["version_id"].strip()
