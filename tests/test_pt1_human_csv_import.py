@@ -203,6 +203,17 @@ def test_csv_import_rejects_nonmatching_page_span(tmp_path, monkeypatch):
         csv_importer.export_csv_rows(csv_path, manifest)
 
 
+def test_csv_import_rejects_duplicate_column_headers(tmp_path, monkeypatch):
+    csv_path, manifest = _fixture(tmp_path, monkeypatch)
+    with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+        content = stream.read()
+    csv_path.write_text(content.replace("candidate_question,", "candidate_question,candidate_question,", 1),
+                        encoding="utf-8-sig", newline="")
+
+    with pytest.raises(ValueError, match="CSV has duplicate column names"):
+        csv_importer.export_csv_rows(csv_path, manifest)
+
+
 def test_csv_import_rejects_duplicate_task_ids_without_creating_outputs(tmp_path, monkeypatch):
     csv_path, manifest = _fixture(tmp_path, monkeypatch)
     with csv_path.open(encoding="utf-8-sig", newline="") as stream:

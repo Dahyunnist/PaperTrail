@@ -89,6 +89,8 @@ def export_csv_rows(csv_path: Path, manifest_path: Path = validate_pt1_gold_json
     try:
         with csv_path.open(encoding="utf-8-sig", newline="") as stream:
             reader = csv.DictReader(stream)
+            if reader.fieldnames and len(reader.fieldnames) != len(set(reader.fieldnames)):
+                raise ValueError("CSV has duplicate column names")
             if not CSV_FIELDS.issubset(reader.fieldnames or []):
                 raise ValueError("CSV is missing required PT1 annotation columns")
             rows = list(reader)
