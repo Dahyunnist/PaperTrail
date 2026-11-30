@@ -83,7 +83,9 @@ def _correct_abstention(row: dict[str, Any], expected_abstain: bool = True) -> b
 
 
 def _complete_answer_rate(rows: list[dict[str, Any]]) -> float | None:
-    return sum(row.get("coverage_complete") is True for row in rows) / len(rows) if rows else None
+    if not rows or all(row.get("coverage_complete") is None for row in rows):
+        return None
+    return sum(row.get("coverage_complete") is True for row in rows) / len(rows)
 
 
 def _run_mode(database: Path, items: list[dict[str, Any]], mode: str,

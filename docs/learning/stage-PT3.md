@@ -98,3 +98,7 @@ flowchart LR
 ## 2026-11-30 readiness 输入枚举修复
 
 复核确定性 gate 时发现，标注记录缺少或拼错 `answerability` 仍可能通过，只因 answerable 行需要证据页。现在只接受 `answerable` / `unanswerable`，其他值显式 blocked 且不输出准确率。新增缺失值、拼写错误和未知值三种合成回归。基线先跑 12 项通过；修复后 `tests/test_acceptance_gate.py tests/test_pt2_synthetic_retrieval.py tests/test_pt3_adversarial_synthetic.py` **15 passed**。合成评测与 gate 测试不代表真实语料表现；PT-1 双标和真实 20 题验收仍暂停。本轮未读私人 PDF/gold、未调用模型。
+
+## 2026-11-30 未评估完整度指标修正
+
+确定性报告审计发现，extractive 路径的 `coverage_complete` 为 `null`，按题型完整答案率却把所有 `null` 算成失败，输出误导性的 `0.0`。现在若整组都未评估完整度，指标返回 `null`（不适用）；有评估值时仍以组内样本为分母。新增测试先复现 `0.0`，再验证 `null`。修复后 QA 评测、PT-3 合成 scorer、内存 claim 与 readiness gate 定向共 **20 passed**。这修正报告语义，不表示答案质量变化；不构成真实文献验收。未读私人 PDF、gold 或索引，未调用模型。

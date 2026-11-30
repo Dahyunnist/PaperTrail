@@ -104,6 +104,12 @@ def test_partial_answer_does_not_count_as_complete_answer():
     assert _complete_answer_rate(rows) == 0.5
 
 
+def test_complete_answer_rate_is_not_applicable_when_not_assessed():
+    from papertrail.evaluate_qa import _complete_answer_rate
+
+    assert _complete_answer_rate([{"coverage_complete": None}, {"coverage_complete": None}]) is None
+
+
 def test_evaluator_does_not_pass_gold_answer_to_qa_call():
     import ast
     from pathlib import Path
