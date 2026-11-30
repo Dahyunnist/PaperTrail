@@ -77,3 +77,9 @@ PT4 ACL 定向回归：42 passed。全仓回归：86 passed；单独运行被排
 扩展真实子进程 stdio JSON-RPC 回归，验证双用户 resources/list/read 隔离及源换版：reconcile 前旧 URI 失败并从列表消失；reconcile 后新 SHA 可读、旧 SHA 仍拒绝。此前相同 ACL/版本规则已有内存 handle 和 HTTP 覆盖，本次补实际 stdio transport 链路，无运行时代码变化。
 
 `tests/test_mcp_stdio_auth_boundary.py tests/test_mcp_server.py tests/test_access_control.py tests/test_pt4_acl_retrieval_regressions.py tests/test_pt3_citation_failure_paths.py tests/test_pt2_hybrid_version_lifecycle.py`：**36 passed**。合成 fixture，无模型、私人 PDF 或 gold。生产认证继续依赖部署方身份注入。
+
+## 跨论文证据契约合成复核（2026-11-30）
+
+扩展两篇人工编写的合成 PDF 对照回归，逐条核验比较结果的 `paper_id`、`version_id`、SHA-256、物理页、chunk 和引文与临时 SQLite 索引一致；并核验 evidence ID 唯一、每篇论文均有候选证据。`tests/test_s4.py`：**1 passed**。测试只用临时合成 PDF 和索引，不调用模型，也不改比较器实现。
+
+这验证存储来源与展示引用的数据契约，不验证支持/反对的语义判断。真实 20 题逐 claim 验收仍需 PT-1 双人标注及仲裁；PT-1 继续暂停。本阶段真实语料关口未通过。
