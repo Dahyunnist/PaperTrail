@@ -134,3 +134,9 @@ def test_comparison_matrix_requires_sources_and_preserves_incompatible_conflicti
                       for cell in cells]
     with pytest.raises(ValueError, match="not_comparable cell requires a reason"):
         validate_comparison_matrix(papers, dimensions, missing_reason, spans)
+
+
+@pytest.mark.parametrize("papers,dimensions", [([[]], ["effect"]), (["paper-a"], [[]])])
+def test_comparison_matrix_rejects_unhashable_ids_as_contract_errors(papers, dimensions):
+    with pytest.raises(ValueError, match="paper_ids|dimensions"):
+        validate_comparison_matrix(papers, dimensions, [], {})
