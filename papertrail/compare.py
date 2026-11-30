@@ -15,6 +15,60 @@ from .retrieval import retrieve
 from .s1_index import open_database
 
 LABELS = {"unclassified", "supports", "contradicts", "conditions", "context", "unclear"}
+COMPARABILITY = {"comparable", "not_comparable"}
+
+
+def validate_comparison_matrix(paper_ids: list[str], dimensions: list[str],
+                               cells: list[dict[str, Any]],
+                               evidence_spans: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Validate a complete matrix whose every paper/dimension cell cites source spans."""
+    if (not paper_ids or len(paper_ids) != len(set(paper_ids))
+            or any(not isinstance(value, str) or not value.strip() for value in paper_ids)):
+        raise ValueError("paper_ids must be unique nonempty strings")
+    if (not dimensions or len(dimensions) != len(set(dimensions))
+            or any(not isinstance(value, str) or not value.strip() for value in dimensions)):
+        raise ValueError("dimensions must be unique nonempty strings")
+    expected = {(paper_id, dimension) for paper_id in paper_ids for dimension in dimensions}
+    seen: set[tuple[str, str]] = set()
+    normalized = []
+    for cell in cells:
+        paper_id, dimension = cell.get("paper_id"), cell.get("dimension")
+        key = (paper_id, dimension)
+        if key not in expected or key in seen:
+            raise ValueError("matrix cell is unknown or duplicated")
+        seen.add(key)
+        status = cell.get("status")
+        if status not in COMPARABILITY:
+            raise ValueError("cell status must be comparable or not_comparable")
+        reason = cell.get("reason")
+        if status == "not_comparable" and (not isinstance(reason, str) or not reason.strip()):
+            raise ValueError("not_comparable cell requires a reason")
+        value = cell.get("value")
+        if status == "comparable" and (value is None or not str(value).strip()):
+            raise ValueError("comparable cell requires a value")
+        if status == "not_comparable" and value is not None:
+            raise ValueError("not_comparable cell value must be null")
+        span_ids = cell.get("evidence_ids")
+        if not isinstance(span_ids, list) or not span_ids:
+            raise ValueError("every matrix cell requires source EvidenceSpan")
+        spans = []
+        for span_id in span_ids:
+            span = evidence_spans.get(span_id)
+            if (not isinstance(span, dict) or span.get("paper_id") != paper_id
+                    or not isinstance(span.get("version_id"), str) or not span["version_id"].strip()
+                    or not isinstance(span.get("sha256"), str) or len(span["sha256"]) != 64
+                    or not isinstance(span.get("pdf_page"), int) or isinstance(span.get("pdf_page"), bool)
+                    or span["pdf_page"] < 1 or not isinstance(span.get("chunk_id"), str)
+                    or not span["chunk_id"].strip() or not isinstance(span.get("quote"), str)
+                    or not span["quote"].strip()):
+                raise ValueError("matrix EvidenceSpan must match its paper and include version, SHA, page, chunk, and quote")
+            spans.append(dict(span))
+        normalized.append({"paper_id": paper_id, "dimension": dimension,
+                           "status": status, "value": value, "reason": reason,
+                           "evidence_spans": spans})
+    if seen != expected:
+        raise ValueError("matrix must contain exactly one cell for every paper and dimension")
+    return {"paper_ids": list(paper_ids), "dimensions": list(dimensions), "cells": normalized}
 
 
 def _ensure_schema(conn: sqlite3.Connection) -> None:

@@ -2,10 +2,12 @@ import json
 from pathlib import Path
 
 import fitz
+import pytest
 import yaml
 
 from papertrail.audit import _hash
-from papertrail.compare import add_gap_candidate, compare_papers, comparison_report, label_evidence
+from papertrail.compare import (add_gap_candidate, compare_papers, comparison_report,
+                               label_evidence, validate_comparison_matrix)
 from papertrail.s1_index import index_selection, open_database
 
 
@@ -72,3 +74,51 @@ def test_cross_paper_evidence_stays_unclassified_until_user_labels(tmp_path):
     assert report["stance_summary"]["supports"] == 1
     assert report["stance_summary"]["contradicts"] == 1
     assert report["gap_candidates"][0]["status"] == "user_proposed"
+
+
+def test_comparison_matrix_requires_sources_and_preserves_incompatible_conflicting_cells():
+    papers = ["paper-a", "paper-b", "paper-c"]
+    dimensions = ["effect", "direction"]
+    spans = {}
+    cells = []
+    for paper_id, stance in zip(papers, ("supports", "contradicts", "unclassified")):
+        span_id = f"{paper_id}-effect"
+        spans[span_id] = {"paper_id": paper_id, "version_id": f"v-{paper_id}",
+                          "sha256": ("a" if paper_id == "paper-a" else
+                                     "b" if paper_id == "paper-b" else "c") * 64,
+                          "pdf_page": 1, "chunk_id": f"chunk-{paper_id}",
+                          "quote": f"Synthetic effect evidence from {paper_id}.", "stance": stance}
+        cells.append({"paper_id": paper_id, "dimension": "effect", "status": "comparable",
+                      "value": "12 units", "reason": None, "evidence_ids": [span_id]})
+        dim_span = f"{paper_id}-direction"
+        spans[dim_span] = {**spans[span_id], "chunk_id": f"chunk-{paper_id}-direction",
+                           "quote": f"Synthetic direction evidence from {paper_id}."}
+        cells.append({"paper_id": paper_id, "dimension": "direction", "status": "not_comparable",
+                      "value": None, "reason": "不同测量定义", "evidence_ids": [dim_span]})
+
+    matrix = validate_comparison_matrix(papers, dimensions, cells, spans)
+
+    effect_cells = [cell for cell in matrix["cells"] if cell["dimension"] == "effect"]
+    assert {cell["evidence_spans"][0]["stance"] for cell in effect_cells} == {
+        "supports", "contradicts", "unclassified"}
+    assert all(cell["value"] == "12 units" for cell in effect_cells)
+    assert all(cell["status"] == "not_comparable" and cell["value"] is None
+               and cell["reason"] == "不同测量定义" for cell in matrix["cells"]
+               if cell["dimension"] == "direction")
+    assert all(cell["evidence_spans"][0]["paper_id"] == cell["paper_id"]
+               for cell in matrix["cells"])
+
+    missing_span = [dict(cell, evidence_ids=[]) if cell["paper_id"] == "paper-a"
+                    and cell["dimension"] == "effect" else cell for cell in cells]
+    with pytest.raises(ValueError, match="every matrix cell requires source EvidenceSpan"):
+        validate_comparison_matrix(papers, dimensions, missing_span, spans)
+    with pytest.raises(ValueError, match="exactly one cell for every paper and dimension"):
+        validate_comparison_matrix(papers, dimensions, cells[:-1], spans)
+    wrong_paper = dict(spans["paper-a-effect"], paper_id="paper-b")
+    with pytest.raises(ValueError, match="EvidenceSpan must match its paper"):
+        validate_comparison_matrix(papers, dimensions, cells,
+                                   {**spans, "paper-a-effect": wrong_paper})
+    missing_reason = [dict(cell, reason="") if cell["status"] == "not_comparable" else cell
+                      for cell in cells]
+    with pytest.raises(ValueError, match="not_comparable cell requires a reason"):
+        validate_comparison_matrix(papers, dimensions, missing_reason, spans)
