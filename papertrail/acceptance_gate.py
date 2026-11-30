@@ -45,6 +45,9 @@ def assess_acceptance(gold_source: str | None, annotations: list[dict[str, Any]]
         if not isinstance(task_id, str) or not task_id.strip():
             issues.append("evidence_span_task_id_invalid")
             continue
+        if task_id not in annotation_ids:
+            issues.append(f"evidence_span_task_unknown:{task_id}")
+            continue
         spans_by_task.setdefault(task_id, []).append(span)
         page = span.get("pdf_page")
         if (not isinstance(page, int) or isinstance(page, bool) or page < 1

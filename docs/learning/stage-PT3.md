@@ -112,3 +112,7 @@ flowchart LR
 ## 2026-11-30 readiness 畸形行失败关闭
 
 只审纯数据 gate 时发现，annotation 或 evidence span 列表若含非对象行会抛 `AttributeError`，而非返回 `blocked`。先用 `None` 合成行复现两条崩溃路径；现在对无效容器、非对象行与错误 span task ID 记录明确 issue 并失败关闭。只运行纯内存 `tests/test_acceptance_gate.py`：**15 passed**；未运行会碰 PDF/gold 的评测。此前误读合成 gold 的记录保留，PT-1 仍暂停。
+
+## EvidenceSpan 题目归属门禁（2026-11-30）
+
+纯内存 gate 检查发现，格式有效但 task ID 不属于任何标注题的 EvidenceSpan 会被忽略，整批仍可 `ready`。先用孤立合成 task ID 复现；现在返回 `evidence_span_task_unknown` 并阻断。只运行纯内存 `tests/test_acceptance_gate.py`：**16 passed**。未读、生成或测试 PDF/gold，未调用模型。此前对合成 gold 的误读记录保留；PT-1 仍暂停。
