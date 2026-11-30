@@ -105,6 +105,27 @@ def test_s1_indexes_text_pages_notes_versions_and_exact_duplicates(tmp_path):
     assert inspection["parse_status"] == "text"
 
 
+def test_selection_rejects_relative_path_escape_before_database_creation(tmp_path):
+    root = tmp_path / "approved"
+    root.mkdir()
+    outside = tmp_path / "outside.pdf"
+    _pdf(outside)
+    sources = tmp_path / "sources.yaml"
+    sources.write_text(yaml.safe_dump({"roots": [{"id": "approved", "path": str(root)}]}),
+                       encoding="utf-8")
+    selection = tmp_path / "selection.jsonl"
+    selection.write_text(json.dumps({
+        "root_id": "approved", "file_name": outside.name, "relative_path": "../outside.pdf",
+        "sha256": _hash(outside), "kind": "pdf", "source_type": "original_pdf",
+    }) + "\n", encoding="utf-8")
+    database = tmp_path / "index.sqlite3"
+
+    with pytest.raises(ValueError, match="路径越出授权源目录"):
+        index_selection(database, sources, selection)
+
+    assert not database.exists()
+
+
 def test_expanded_bm25_supplements_partial_and_query_hits(tmp_path):
     root = tmp_path / "corpus"
     root.mkdir()
