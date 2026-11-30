@@ -24,7 +24,8 @@ def _privacy_issues(row: dict[str, Any]) -> list[str]:
         elif isinstance(value, list):
             for index, child in enumerate(value):
                 walk(child, f"{prefix}[{index}].")
-        elif isinstance(value, str) and re.search(r"(?:[A-Za-z]:\\|/Users/|/home/|[A-Za-z]:/)", value):
+        elif isinstance(value, str) and re.search(
+                r"(?:[A-Za-z]:[\\/]|/Users/|/home/|/private/|\\\\[^\\/]+[\\/][^\\/]+|//[^/]+/[^/]+)", value):
             issues.append(f"private_path:{prefix.rstrip('.')}" )
     walk(row)
     return issues

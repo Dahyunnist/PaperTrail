@@ -17,7 +17,10 @@ _SHARED_REQUIRED = {
 _FIELD_STATES = {"recorded", "not_applicable", "not_recorded", "blocked"}
 _FORBIDDEN = {"path", "absolute_path", "prompt", "raw_prompt", "full_text",
               "document_text", "api_key", "secret", "token"}
-_PRIVATE_PATH = re.compile(r"(?:[A-Za-z]:[\\/]|/(?:Users|home|private)/)", re.IGNORECASE)
+_PRIVATE_PATH = re.compile(
+    r"(?:[A-Za-z]:[\\/]|/(?:Users|home|private)/|\\\\[^\\/]+[\\/][^\\/]+|//[^/]+/[^/]+)",
+    re.IGNORECASE,
+)
 
 
 def _is_observed_zero_usage(value: Any) -> bool:

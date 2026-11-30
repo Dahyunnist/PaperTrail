@@ -70,6 +70,17 @@ def test_manifest_and_trace_reject_private_fields_nested_in_lists():
     assert "private_path:details.[0].source" in issues
 
 
+def test_manifest_and_trace_reject_unc_network_paths_in_values():
+    manifest = _manifest() | {"runtime": {"python": "CPython 3.12",
+                                          "platform": r"\\fileserver\private\fixture",
+                                          "lock_sha256": "c" * 64}}
+    assert "private_path:runtime.platform" in validate_manifest(manifest)
+    event = {"run_id": "r", "trace_id": "t", "span_id": "s",
+             "event_name": "timeout", "timestamp": "2026-11-12T00:00:00Z",
+             "operation": r"\\fileserver\private\fixture", "provider": "synthetic"}
+    assert "private_path:operation" in validate_trace_event(event)
+
+
 def test_trace_requires_standard_ids_and_event_name():
     issues = validate_trace_event({"run_id": "r", "trace_id": "t", "event_name": "custom"})
     assert "missing:span_id" in issues

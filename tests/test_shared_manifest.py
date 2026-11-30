@@ -59,6 +59,14 @@ def test_shared_manifest_rejects_private_fields():
         to_shared_manifest(manifest)
 
 
+@pytest.mark.parametrize("network_path", [r"\\fileserver\private\fixture", "//fileserver/private/fixture"])
+def test_shared_manifest_rejects_unc_network_paths(network_path):
+    manifest = _pt_manifest()
+    manifest["split"] = network_path
+    with pytest.raises(ValueError, match="private path value rejected"):
+        to_shared_manifest(manifest)
+
+
 @pytest.mark.parametrize("change, message", [
     ({"dataset_sha256": "bad"}, "dataset_sha256 invalid"),
     ({"ended_at": "2026-11-12T00:00:00+00:00"}, "timestamp order invalid"),

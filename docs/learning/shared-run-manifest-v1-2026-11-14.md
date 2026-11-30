@@ -24,3 +24,7 @@ python -m pytest tests/test_shared_manifest.py -q
 ```
 
 The tests cover legacy mapping, deterministic dataset identity, explicit null provenance, schema-to-projection field parity, invalid field values, and private data rejection. These are schema and fixture checks, not a live model evaluation.
+
+## 隐私路径扫描补充（2026-11-30）
+
+审计发现运行 manifest、共享 manifest 与 trace 的扫描漏掉 UNC 网络路径，路径可藏在普通字符串字段中。三处现在拒绝 `\\server\share` 与 `//server/share` 形式；纯内存回归覆盖共享 manifest、运行 manifest 和 trace。定向运行 `tests/test_runtime_trace.py tests/test_shared_manifest.py`：**23 passed**；额外隔离回归 `tests/test_run_manifest.py::test_manifest_and_trace_reject_unc_network_paths_in_values`：**1 passed**。未读文献或索引，未运行评测，未调用模型。此项是路径模式合成检查，不证明所有平台路径格式均已穷尽。
