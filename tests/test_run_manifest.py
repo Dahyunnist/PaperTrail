@@ -59,6 +59,17 @@ def test_manifest_and_trace_reject_secrets_paths_prompts_and_text():
     assert len([issue for issue in validate_trace_event(event) if issue.startswith("forbidden_field")]) == 2
 
 
+def test_manifest_and_trace_reject_private_fields_nested_in_lists():
+    manifest = _manifest() | {"extensions": [{"nested": [{"api_key": "synthetic-secret"}]}]}
+    assert any(issue.startswith("forbidden_field:extensions") for issue in validate_manifest(manifest))
+    event = {"run_id": "r", "trace_id": "t", "span_id": "s",
+             "event_name": "evaluation.failed", "timestamp": "2026-11-12T00:00:00Z",
+             "stage": "compare_modes", "error_type": "RuntimeError",
+             "details": [{"source": "C:\\synthetic\\private.pdf"}]}
+    issues = validate_trace_event(event)
+    assert "private_path:details.[0].source" in issues
+
+
 def test_trace_requires_standard_ids_and_event_name():
     issues = validate_trace_event({"run_id": "r", "trace_id": "t", "event_name": "custom"})
     assert "missing:span_id" in issues

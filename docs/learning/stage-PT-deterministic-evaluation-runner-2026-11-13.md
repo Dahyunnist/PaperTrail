@@ -79,6 +79,14 @@ compare_modes(SQLite index, fixed k, named modes)
 
 `papertrail.shared_manifest.to_shared_manifest` 将现有 PT run manifest 投影到共享字段名，不改写历史报告，也不构成新的评测证据。缺失或不适用字段保留 `null`；`runtime_digest` 仅在有合法 lock SHA 时由实际 runtime 对象计算。转换拒绝路径、prompt、全文、token/API key 等敏感字段。测试：`tests/test_shared_manifest.py`。
 
+## Manifest 与 trace 隐私递归复核（2026-11-30）
+
+对照 §8.1–8.3 字段投影、事件白名单、失败记录和隐私边界。共享 manifest v1/v2 已覆盖代码/数据 SHA、split、模型、prompt/tool/runtime、预算、评分器、gold source、费用、run/trace/span ID、时间、状态和字段状态；未观测与不适用值保留显式状态。Trace 用统一标识和事件名，白名单过滤属性；评测失败只记录阶段和异常类型，不写错误正文。尚未具备完整 OTel 父子 span 图，也不代表所有事件均有真实触发记录。
+
+复核发现隐私扫描递归遍历对象字段但跳过 list 元素，可能漏掉数组中的嵌套路径或密钥字段。现在递归检查列表；合成回归验证 manifest 中嵌套 `api_key` 和 trace 中数组路径均被拒绝。`tests/test_run_manifest.py tests/test_shared_manifest.py tests/test_evaluate_run.py`：**36 passed**。未读取 PDF、gold 或索引，未调用模型。
+
+边界：字段覆盖是 PaperTrail 单仓投影与校验，不是四仓公共框架；`evaluation.failed` 不保存敏感错误文本。PT-1 人工标注暂停，真实评测及真实运行事件覆盖仍未由本轮证明。
+
 
 ## Trace coverage 盘点
 

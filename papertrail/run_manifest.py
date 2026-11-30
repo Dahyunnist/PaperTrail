@@ -21,6 +21,9 @@ def _privacy_issues(row: dict[str, Any]) -> list[str]:
                 if key.casefold() in FORBIDDEN_KEYS or "secret" in key.casefold() or "api_key" in key.casefold():
                     issues.append(f"forbidden_field:{prefix}{key}")
                 walk(child, prefix + key + ".")
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                walk(child, f"{prefix}[{index}].")
         elif isinstance(value, str) and re.search(r"(?:[A-Za-z]:\\|/Users/|/home/|[A-Za-z]:/)", value):
             issues.append(f"private_path:{prefix.rstrip('.')}" )
     walk(row)
