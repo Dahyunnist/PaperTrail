@@ -43,3 +43,39 @@ def test_fixture_runner_has_no_network_capability():
         if isinstance(node, ast.ImportFrom) and node.module:
             imports.add(node.module.split(".")[0])
     assert not imports.intersection(forbidden)
+
+
+def test_dense_equal_scores_use_stable_chunk_id_tie_break(monkeypatch, tmp_path):
+    import numpy as np
+    from papertrail import retrieval
+
+    class Reducer:
+        def transform(self, matrix):
+            return np.asarray([[1.0]], dtype=np.float32)
+
+    class Vectorizer:
+        def transform(self, texts):
+            return np.asarray([[1.0]], dtype=np.float32)
+
+    rows = [
+        {"version_id": "v1", "chunk_id": "chunk-z", "paper_id": "p1", "sha256": "a" * 64,
+         "source_type": "original_pdf", "title": "synthetic", "section_title": "results",
+         "page_number": 1, "absolute_path": "/synthetic/z.pdf", "parse_status": "parsed",
+         "text_origin": "native_text", "body": "synthetic z"},
+        {"version_id": "v1", "chunk_id": "chunk-a", "paper_id": "p1", "sha256": "a" * 64,
+         "source_type": "original_pdf", "title": "synthetic", "section_title": "results",
+         "page_number": 1, "absolute_path": "/synthetic/a.pdf", "parse_status": "parsed",
+         "text_origin": "native_text", "body": "synthetic a"},
+    ]
+    bundle = {"rows": rows, "reducer": Reducer(), "vectorizer": Vectorizer(),
+              "vectors": np.asarray([[1.0], [1.0]], dtype=np.float32)}
+    monkeypatch.setattr(retrieval, "_vector_dependencies",
+                        lambda: (None, np, None, None, lambda value: value))
+    monkeypatch.setattr(retrieval, "_load_index", lambda *_: bundle)
+    monkeypatch.setattr(retrieval, "authorized_version_ids", lambda *_: {"v1"})
+
+    hits = retrieval.vector_search(tmp_path / "synthetic.sqlite3", "synthetic query", limit=2,
+                                   artifact=tmp_path / "unused.joblib")
+
+    assert [hit["chunk_id"] for hit in hits] == ["chunk-a", "chunk-z"]
+    assert [hit["rank_score"] for hit in hits] == [1.0, 1.0]

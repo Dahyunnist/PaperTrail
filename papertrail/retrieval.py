@@ -152,10 +152,14 @@ def vector_search(database: Path, query: str, limit: int = 5,
     if not eligible:
         return []
     scores = bundle["vectors"][eligible] @ query_vector.T
-    order = np.asarray(scores).reshape(-1).argsort()[::-1]
+    flat_scores = np.asarray(scores).reshape(-1)
+    # Give equal-score rows a stable order across NumPy/BLAS implementations.
+    order = sorted(range(len(eligible)),
+                   key=lambda rank: (-float(flat_scores[rank]),
+                                     bundle["rows"][eligible[rank]]["chunk_id"]))
     result = []
     for ranked_index in order:
-        index = eligible[int(ranked_index)]
+        index = eligible[ranked_index]
         row = bundle["rows"][index]
         if source_type and row["source_type"] != source_type:
             continue
@@ -164,7 +168,7 @@ def vector_search(database: Path, query: str, limit: int = 5,
                        "title": row["title"], "section": row["section_title"],
                        "pdf_page": row["page_number"], "path": row["absolute_path"],
                        "parse_status": row["parse_status"], "text_origin": row["text_origin"],
-                       "rank_score": float(scores[int(ranked_index), 0]),
+                       "rank_score": float(flat_scores[ranked_index]),
                        "text": row["body"], "chunk_id": row["chunk_id"]})
         if len(result) == limit:
             break
