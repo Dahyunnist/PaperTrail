@@ -127,9 +127,17 @@ def _call(database: Path, name: str, arguments: dict[str, Any],
 
 def handle(database: Path, message: dict[str, Any],
            principal: Principal | None = None) -> dict[str, Any] | None:
+    if not isinstance(message, dict):
+        return {"jsonrpc": "2.0", "id": None,
+                "error": {"code": -32600, "message": "invalid request"}}
     method = message.get("method")
     request_id = message.get("id")
     params = message.get("params", {})
+    if not isinstance(params, dict):
+        if request_id is None:
+            return None
+        return {"jsonrpc": "2.0", "id": request_id,
+                "error": {"code": -32602, "message": "params must be an object"}}
     if method == "notifications/initialized":
         return None
     try:
