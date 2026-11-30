@@ -19,6 +19,8 @@ def assess_acceptance(gold_source: str | None, annotations: list[dict[str, Any]]
             issues.append("annotation_task_id_missing_or_duplicate")
             continue
         annotation_ids.add(task_id)
+        if row.get("answerability") not in ("answerable", "unanswerable"):
+            issues.append(f"answerability_invalid:{task_id}")
         annotator, reviewer = row.get("annotator"), row.get("reviewer")
         if (not isinstance(annotator, str) or not annotator.strip()
                 or not isinstance(reviewer, str) or not reviewer.strip()

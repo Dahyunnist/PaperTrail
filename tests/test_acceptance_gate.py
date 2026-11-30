@@ -48,3 +48,15 @@ def test_acceptance_gate_blocks_unapproved_annotation():
     annotations[0]["review_status"] = "pending"
     result = assess_acceptance("synthetic_fixture", annotations, spans)
     assert result["status"] == "blocked" and result["accuracy"] is None
+
+
+@pytest.mark.parametrize("answerability", [None, "answerble", "unknown"])
+def test_acceptance_gate_blocks_missing_or_invalid_answerability(answerability):
+    annotations, spans = _fixture()
+    annotations[0]["answerability"] = answerability
+
+    result = assess_acceptance("synthetic_fixture", annotations, spans)
+
+    assert result["status"] == "blocked"
+    assert result["accuracy"] is None
+    assert "answerability_invalid:SYN-01" in result["issues"]

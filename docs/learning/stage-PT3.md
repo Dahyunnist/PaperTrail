@@ -94,3 +94,7 @@ flowchart LR
 `tests/test_qa_evidence_balance.py` 现用内存合成证据检查完整答案与部分答案：仅 Alpha claim 通过时保留该 claim，明确列出缺少的 Beta 子问题，并保留 `version_id` 到 claim 支持证据。定向运行 `tests/test_qa_evidence_balance.py tests/test_pt3_adversarial_synthetic.py tests/test_pt3_citation_failure_paths.py`：**6 passed**。既有引用失败测试覆盖错 PDF hash、错页、伪造引文、错 chunk 和 OCR 来源拒绝；合成版本生命周期测试覆盖更新后旧版本不再返回。此次新增断言只用内存数据；定向旧测试会创建并读取临时合成 PDF。未读私人 PDF、未读取 gold、未调用模型。
 
 这些结果仅证明合成确定性路径。真实论文 claim 支持率、错误拒答率与 20 题验收仍 blocked：PT-1 双人标注暂停，真实 gold 不可用。
+
+## 2026-11-30 readiness 输入枚举修复
+
+复核确定性 gate 时发现，标注记录缺少或拼错 `answerability` 仍可能通过，只因 answerable 行需要证据页。现在只接受 `answerable` / `unanswerable`，其他值显式 blocked 且不输出准确率。新增缺失值、拼写错误和未知值三种合成回归。基线先跑 12 项通过；修复后 `tests/test_acceptance_gate.py tests/test_pt2_synthetic_retrieval.py tests/test_pt3_adversarial_synthetic.py` **15 passed**。合成评测与 gate 测试不代表真实语料表现；PT-1 双标和真实 20 题验收仍暂停。本轮未读私人 PDF/gold、未调用模型。
