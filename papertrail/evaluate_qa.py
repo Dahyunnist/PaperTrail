@@ -93,6 +93,16 @@ def _outcome_rate(rows: list[dict[str, Any]], outcome_class: str) -> float | Non
             if rows else None)
 
 
+def _result_outcome_class(result: dict[str, Any], expected_abstain: bool) -> str:
+    diagnostics = (result.get("usage") or {}).get("_diagnostics", {})
+    unsupported_count = diagnostics.get("unsupported_claims", 0) if isinstance(diagnostics, dict) else 0
+    unsupported = (isinstance(unsupported_count, int) and not isinstance(unsupported_count, bool)
+                   and unsupported_count > 0)
+    return _outcome_class({"answered": bool(result.get("claims")),
+                           "completion_state": result.get("completion_state"),
+                           "unsupported_claim": unsupported}, expected_abstain)
+
+
 def _run_mode(database: Path, items: list[dict[str, Any]], mode: str,
               model: bool, artifact: Path | None = None, limit: int = 5) -> dict[str, Any]:
     if model and not os.environ.get("PAPERTRAIL_LLM_MODEL"):
@@ -125,11 +135,9 @@ def _run_mode(database: Path, items: list[dict[str, Any]], mode: str,
                                      (result["turn_id"],)).fetchone()[0]
         finally:
             trace.close()
-        outcome = {"answered": bool(result["claims"]), "completion_state": result.get("completion_state"),
-                   "unsupported_claim": rejected > 0}
         cases.append({"id": item["id"], "type": item["question_type"], "question": item["question"],
                       "expected_answer": item["expected_answer"], "abstain_expected": item["abstain"],
-                      "outcome_class": _outcome_class(outcome, item["abstain"]),
+                      "outcome_class": _result_outcome_class(result, item["abstain"]),
                       "status": result["status"], "answered": bool(result["claims"]),
                       "completion_state": result.get("completion_state"),
                       "coverage_complete": result.get("coverage_complete"),

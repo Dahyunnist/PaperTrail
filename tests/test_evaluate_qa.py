@@ -114,6 +114,16 @@ def test_outcome_rates_separate_false_refusal_from_unsupported_claims():
     assert _outcome_rate([], "false_refusal") is None
 
 
+def test_rejected_irrelevant_claim_is_not_scored_as_unsupported():
+    from papertrail.evaluate_qa import _result_outcome_class
+
+    result = {"claims": [], "completion_state": "refused",
+              "usage": {"_diagnostics": {"rejected_claims": 1, "unsupported_claims": 0}}}
+    assert _result_outcome_class(result, expected_abstain=True) == "correct_abstention"
+    result["usage"]["_diagnostics"]["unsupported_claims"] = 1
+    assert _result_outcome_class(result, expected_abstain=True) == "unsupported_claim"
+
+
 def test_partial_answer_does_not_count_as_complete_answer():
     from papertrail.evaluate_qa import _complete_answer_rate
 

@@ -116,3 +116,7 @@ flowchart LR
 ## EvidenceSpan 题目归属门禁（2026-11-30）
 
 纯内存 gate 检查发现，格式有效但 task ID 不属于任何标注题的 EvidenceSpan 会被忽略，整批仍可 `ready`。先用孤立合成 task ID 复现；现在返回 `evidence_span_task_unknown` 并阻断。只运行纯内存 `tests/test_acceptance_gate.py`：**16 passed**。未读、生成或测试 PDF/gold，未调用模型。此前对合成 gold 的误读记录保留；PT-1 仍暂停。
+
+## 支持性拒绝分类口径（2026-11-30）
+
+评测器曾把所有被剔除 claim 都算作 `unsupported_claim`，包括支持成立但不相关、或证据映射失败的 claim。现在 QA diagnostics 单独计数 `support == unsupported`；评测分类读取此计数，保留总 `rejected_claims` 供审计。纯合成回归区分 1 条明确不支持与 2 条其他剔除原因；测试也核验被拒的无关 claim 不会改变正确拒答分类。定向内存测试 **2 passed**。未读、生成或测试 PDF/gold，未调用模型；这仅修正合成统计口径，不表明真实答案质量变化。

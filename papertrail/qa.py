@@ -770,6 +770,7 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
     prompt_chars = 0
     reviewed_claim_count = 0
     rejected_claim_count = 0
+    unsupported_claim_count = 0
     generation_retry_used = False
     coverage_complete = True
     coverage_assessed = False
@@ -789,6 +790,8 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
             generated_claims = synthesis["claims"]
             generation_retry_used = synthesis.get("generation_retry_used", False)
             reviewed_claim_count = len(generated_claims)
+            unsupported_claim_count = sum(item.get("support") == "unsupported"
+                                          for item in generated_claims)
             coverage_complete = synthesis.get("coverage_complete", True)
             coverage_assessed = isinstance(synthesis.get("coverage_complete"), bool)
             coverage_gaps = synthesis.get("coverage_gaps", [])
@@ -906,6 +909,7 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
             "generation_retry_used": generation_retry_used,
             "reviewed_claims": reviewed_claim_count,
             "rejected_claims": rejected_claim_count,
+            "unsupported_claims": unsupported_claim_count,
             "synthesis_error": synthesis_error,
             "completion_state": completion_state,
             "refusal_stage": ("exact_serial_guard" if model and exact_serial_guard else

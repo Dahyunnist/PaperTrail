@@ -54,6 +54,15 @@ def test_model_enabled_path_keeps_sentence_quotes_and_standard_candidate_depth(
                     {"text": "Alpha synthetic finding.", "evidence_ids": [0], "subquestion_ids": [0],
                      "support": "supported", "relevant": True,
                      "evidence_mapping_valid": True, "support_method": "mock"},
+                    {"text": "Unsupported synthetic finding.", "evidence_ids": [0], "subquestion_ids": [0],
+                     "support": "unsupported", "relevant": True,
+                     "evidence_mapping_valid": True, "support_method": "mock"},
+                    {"text": "Irrelevant synthetic finding.", "evidence_ids": [0], "subquestion_ids": [0],
+                     "support": "supported", "relevant": False,
+                     "evidence_mapping_valid": True, "support_method": "mock"},
+                    {"text": "Mismapped synthetic finding.", "evidence_ids": [0], "subquestion_ids": [1],
+                     "support": "supported", "relevant": True,
+                     "evidence_mapping_valid": False, "support_method": "mock"},
                 ],
                 "coverage_complete": False, "covered_subquestions": [0],
                 "coverage_requirements": subquestions, "coverage_gaps": ["Beta synthetic finding missing"],
@@ -93,3 +102,7 @@ def test_model_enabled_path_keeps_sentence_quotes_and_standard_candidate_depth(
     assert partial["missing_subquestions"] == [subquestions[1]]
     assert "Beta synthetic finding missing" in partial["answer"]
     assert partial["claims"][0]["support_evidence"][0]["version_id"] == "v-alpha"
+    diagnostics = partial["usage"]["_diagnostics"]
+    assert diagnostics["reviewed_claims"] == 4
+    assert diagnostics["rejected_claims"] == 3
+    assert diagnostics["unsupported_claims"] == 1
