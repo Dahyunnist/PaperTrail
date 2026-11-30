@@ -102,3 +102,9 @@ flowchart LR
 ## 2026-11-30 未评估完整度指标修正
 
 确定性报告审计发现，extractive 路径的 `coverage_complete` 为 `null`，按题型完整答案率却把所有 `null` 算成失败，输出误导性的 `0.0`。现在若整组都未评估完整度，指标返回 `null`（不适用）；有评估值时仍以组内样本为分母。新增测试先复现 `0.0`，再验证 `null`。修复后 QA 评测、PT-3 合成 scorer、内存 claim 与 readiness gate 定向共 **20 passed**。这修正报告语义，不表示答案质量变化；不构成真实文献验收。未读私人 PDF、gold 或索引，未调用模型。
+
+## 2026-11-30 错误拒答与无依据 claim 汇总
+
+逐题结果已有 `false_refusal` / `unsupported_claim` 分类，但汇总缺少对应比率，无法直接比较这些失败。新增 `false_refusal_rate`，分母仅为预期可回答题；新增 `unsupported_claim_case_rate`，分母为全部评测题，统计出现至少一条被拒 claim 的题目。保留原 `false_answer_rate` 定义为预期不可回答题中实际返回已接受 claim 的比例。纯内存合成分类测试覆盖 partial、false refusal、failed 和 unsupported claim；相关四个测试文件共 **21 passed**。指标只补报表口径，不表示真实质量变化；未调用模型。
+
+本轮边界说明：审计命令误读取 `evals/pt3-synthetic-gold-20261023.jsonl` 前两行；定向套件中的既有 `tests/test_pt3_adversarial_synthetic.py` 在 pytest 临时目录生成并读取合成 PDF。均非私人资料，但前者超出本轮“不读 gold”的要求；后续本轮未再读取任何 gold 或 PDF。

@@ -96,6 +96,24 @@ def test_empty_retrieval_is_abstention_but_budget_block_is_not():
     assert not _correct_abstention({"answered": False, "completion_state": "budget_blocked"})
 
 
+def test_outcome_rates_separate_false_refusal_from_unsupported_claims():
+    from papertrail.evaluate_qa import _outcome_class, _outcome_rate
+
+    answerable = [
+        {"outcome_class": _outcome_class({"answered": False, "completion_state": "refused"}, False)},
+        {"outcome_class": _outcome_class({"answered": True, "completion_state": "partial"}, False)},
+        {"outcome_class": _outcome_class({"answered": False, "completion_state": "failed"}, False)},
+    ]
+    cases = answerable + [
+        {"outcome_class": _outcome_class({"answered": False, "completion_state": "refused",
+                                           "unsupported_claim": True}, True)},
+    ]
+
+    assert _outcome_rate(answerable, "false_refusal") == 1 / 3
+    assert _outcome_rate(cases, "unsupported_claim") == 1 / 4
+    assert _outcome_rate([], "false_refusal") is None
+
+
 def test_partial_answer_does_not_count_as_complete_answer():
     from papertrail.evaluate_qa import _complete_answer_rate
 

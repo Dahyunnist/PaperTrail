@@ -88,6 +88,11 @@ def _complete_answer_rate(rows: list[dict[str, Any]]) -> float | None:
     return sum(row.get("coverage_complete") is True for row in rows) / len(rows)
 
 
+def _outcome_rate(rows: list[dict[str, Any]], outcome_class: str) -> float | None:
+    return (sum(row.get("outcome_class") == outcome_class for row in rows) / len(rows)
+            if rows else None)
+
+
 def _run_mode(database: Path, items: list[dict[str, Any]], mode: str,
               model: bool, artifact: Path | None = None, limit: int = 5) -> dict[str, Any]:
     if model and not os.environ.get("PAPERTRAIL_LLM_MODEL"):
@@ -160,7 +165,9 @@ def _run_mode(database: Path, items: list[dict[str, Any]], mode: str,
                          "all_expected_pages_cited_rate": (sum(row["all_expected_pages_cited"] for row in group_answerable) / len(group_answerable)
                                                            if group_answerable else None),
                          "correct_abstention_rate": (sum(_correct_abstention(row, expected_abstain=True) for row in group_unanswerable) / len(group_unanswerable)
-                                                     if group_unanswerable else None)}
+                                                     if group_unanswerable else None),
+                         "false_refusal_rate": _outcome_rate(group_answerable, "false_refusal"),
+                         "unsupported_claim_case_rate": _outcome_rate(group, "unsupported_claim")}
     citations = [citation for row in answerable for citation in row["citations"]]
     gold_pages_by_id = {item["id"]: {(e["sha256"], e["pdf_page"]) for e in item["evidence"]} for item in items}
     matching_citations = sum((citation["sha256"], citation["page"]) in gold_pages_by_id[row["id"]]
@@ -180,6 +187,8 @@ def _run_mode(database: Path, items: list[dict[str, Any]], mode: str,
                                    if sum(row["expected_page_count"] for row in answerable) else None),
             "correct_abstention_rate": sum(_correct_abstention(row, expected_abstain=True) for row in unanswerable) / len(unanswerable) if unanswerable else None,
             "false_answer_rate": sum(row["answered"] for row in unanswerable) / len(unanswerable) if unanswerable else None,
+            "false_refusal_rate": _outcome_rate(answerable, "false_refusal"),
+            "unsupported_claim_case_rate": _outcome_rate(cases, "unsupported_claim"),
             "mean_latency_ms": statistics.mean(latencies) if latencies else 0,
             "median_latency_ms": statistics.median(latencies) if latencies else 0,
             "citation_precision_at_gold_pages": matching_citations / len(citations) if citations else 0,
