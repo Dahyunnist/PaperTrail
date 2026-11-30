@@ -22,11 +22,13 @@ def validate_comparison_matrix(paper_ids: list[str], dimensions: list[str],
                                cells: list[dict[str, Any]],
                                evidence_spans: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """Validate a complete matrix whose every paper/dimension cell cites source spans."""
-    if not paper_ids or any(not isinstance(value, str) or not value.strip() for value in paper_ids):
+    if (not isinstance(paper_ids, list) or not paper_ids
+            or any(not isinstance(value, str) or not value.strip() for value in paper_ids)):
         raise ValueError("paper_ids must be unique nonempty strings")
     if len(paper_ids) != len(set(paper_ids)):
         raise ValueError("paper_ids must be unique nonempty strings")
-    if not dimensions or any(not isinstance(value, str) or not value.strip() for value in dimensions):
+    if (not isinstance(dimensions, list) or not dimensions
+            or any(not isinstance(value, str) or not value.strip() for value in dimensions)):
         raise ValueError("dimensions must be unique nonempty strings")
     if len(dimensions) != len(set(dimensions)):
         raise ValueError("dimensions must be unique nonempty strings")

@@ -161,3 +161,21 @@ def test_comparison_matrix_rejects_malformed_cell_inputs(malformed):
 
     with pytest.raises(ValueError):
         validate_comparison_matrix(["paper-a"], ["effect"], cells, spans)
+
+
+@pytest.mark.parametrize("container", ["paper_ids", "dimensions"])
+def test_comparison_matrix_rejects_string_id_containers(container):
+    paper_ids, dimensions = ["paper-a"], ["effect"]
+    paper_id, dimension = "paper-a", "effect"
+    if container == "paper_ids":
+        paper_ids, paper_id = "p", "p"
+    else:
+        dimensions, dimension = "x", "x"
+    span_id = "synthetic-span"
+    spans = {span_id: {"paper_id": paper_id, "version_id": "v1", "sha256": "a" * 64,
+                      "pdf_page": 1, "chunk_id": "chunk-1", "quote": "Synthetic evidence."}}
+    cells = [{"paper_id": paper_id, "dimension": dimension, "status": "comparable",
+              "value": "12 units", "evidence_ids": [span_id]}]
+
+    with pytest.raises(ValueError, match="paper_ids|dimensions"):
+        validate_comparison_matrix(paper_ids, dimensions, cells, spans)
