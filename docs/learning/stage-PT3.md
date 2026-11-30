@@ -63,6 +63,12 @@ PT-3 真实 20 题逐 claim 支持/矛盾/不足复核仍未完成，依赖 PT-1
 
 `tests/test_acceptance_gate.py tests/test_pt1_human_csv_import.py tests/test_evaluate_run.py tests/test_pt3_citation_failure_paths.py`：**35 passed**。回归覆盖完整 synthetic fixture 与缺 gold 来源、双标、页码、原文校验、evidence span、未通过 review 的拒绝。PT-1 双标仍暂停；PT-2/3 真实准确率不报告，真实 20 题逐 claim gate 未通过。
 
+## 2026-11-30 readiness gate 离线收尾
+
+复核提交 `9459fb8` 后运行 `tests/test_acceptance_gate.py tests/test_pt3_citation_failure_paths.py`：**11 passed**。敏感扫描命令退出码 1 来自 `rg` 无匹配，非测试错误；工作树只含既有 `.tmp/` 与 `.codex-test-tmp/` 未跟踪目录。未发现需修的确定性缺陷。
+
+结论仅为合成 readiness gate 可区分 ready/blocked，且 blocked 时不输出准确率。真实 PDF/gold 未读取或创建；PT-1 双标仍暂停，真实 PT-2/3 文献验收未通过。本轮不推送。
+
 主要失败：PT3-SYN-03 的 6 分钟与 25% 计算正确、引用也有效，但模型把“medicine delivery”语境中的 `delivery time` 译成“分娩时间”。自动支持审查通过了错误措辞。人工结果因此低于自动完整覆盖：仅 3/5 可回答题完全正确。该六题数据是本次一次性诊断集，后续不能再当作未触碰测试集。
 
 ## 架构
