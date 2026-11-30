@@ -100,3 +100,5 @@ def test_recover_jobs_emits_only_for_running_to_queued_transition(tmp_path, monk
     assert len(rows) == 1
     assert rows[0]["event_name"] == "checkpoint_resume"
     assert rows[0]["resumed_count"] == 1
+    from papertrail.run_manifest import validate_trace_event
+    assert validate_trace_event(rows[0]) == []

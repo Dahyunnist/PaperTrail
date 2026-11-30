@@ -446,6 +446,8 @@ def test_empty_generation_gets_one_cited_retry(tmp_path, monkeypatch):
     event = json.loads(trace_path.read_text(encoding="utf-8"))
     assert (event["event_name"], event["operation"], event["attempt"]) == (
         "retry", "claim_generation", 2)
+    from papertrail.run_manifest import validate_trace_event
+    assert validate_trace_event(event) == []
 
 
 def test_truncated_generation_gets_one_compact_retry_and_counts_both_calls(monkeypatch):

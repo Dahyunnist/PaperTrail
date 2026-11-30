@@ -92,12 +92,14 @@ compare_modes(SQLite index, fixed k, named modes)
 
 | 事件 | 实现 | 回归覆盖 | 本阶段实跑 |
 |---|---|---|---|
-| timeout | not_covered（只有请求 timeout 参数） | not_covered | not_covered |
-| retry | 有 QA 重试逻辑，未发统一 trace event | test_p13_regressions.py 覆盖结构修复重试 | not_covered |
-| budget_exceeded | 预算守卫存在；统一事件未见 | test_local_llm.py 覆盖预算拒绝 | not_covered |
-| unsafe_action_blocked | not_covered | not_covered | not_covered |
-| cancel | not_covered | not_covered | not_covered |
-| checkpoint_resume | 个别一次性脚本有恢复机制，未见通用事件 | 局部恢复测试，统一事件 not_covered | not_covered |
+| timeout | 本机/兼容 API 请求异常时发 `timeout` | `tests/test_local_llm.py::test_timeout_and_budget_guards_emit_trace_without_network` | 仅合成 transport timeout |
+| retry | QA claim 生成、映射修复、schema 修复重试时发 `retry` | `tests/test_s3.py::test_empty_generation_gets_one_cited_retry` 及 P13 结构修复回归 | 仅 stubbed QA 响应 |
+| budget_exceeded | 模型调用、成本、prompt 上限拒绝前发事件 | 同上 local_llm 测试 | 仅合成预算拒绝 |
+| unsafe_action_blocked | not_applicable：当前没有可执行外部动作的 agent tool | 不适用；MCP 是检索/证据只读工具 | 不伪造事件 |
+| cancel | not_applicable：当前没有任务取消接口 | 不适用；queued/running job 无 cancel 转换 | 不伪造事件 |
+| checkpoint_resume | index job 从 running 恢复 queued 时发事件 | `tests/test_jobs.py::test_recover_jobs_emits_only_for_running_to_queued_transition` | 仅临时 SQLite 恢复 fixture |
 
-表中实现/测试只表示静态代码与回归证据，不代表本阶段运行时曾触发这些事件。
+检索、引用校验与人工比较审批分别由检索、QA、compare 路径发 `retrieval.completed`、`citation.validated`、`human.reviewed`；相关合成路径测试校验 JSONL 内容和共享 event schema。Trace 落盘仍须显式设置 `PAPERTRAIL_TRACE_JSONL`。本轮重跑相关组：13 passed；没有模型调用。
+
+以上只证明代码路径可被合成夹具触发，不代表真实用户运行覆盖率。若未来新增取消或可执行危险动作，必须在实际状态转换/拒绝分支加入事件和回归；当前不填造事件。
 

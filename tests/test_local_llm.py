@@ -56,6 +56,8 @@ def test_timeout_and_budget_guards_emit_trace_without_network(tmp_path, monkeypa
             llm._reserve_turn_call("system", "prompt")
     rows = [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()]
     assert [row["event_name"] for row in rows] == ["timeout", "budget_exceeded"]
+    from papertrail.run_manifest import validate_trace_event
+    assert all(validate_trace_event(row) == [] for row in rows)
 
 
 def test_ollama_json_contract_with_injected_transport(monkeypatch):

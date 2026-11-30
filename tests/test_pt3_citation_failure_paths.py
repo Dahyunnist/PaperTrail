@@ -61,7 +61,9 @@ def test_cached_quote_validation_rechecks_current_source_hash(tmp_path):
     assert not _validate_quote(str(source), old_sha, 1, quote, cache)
 
 
-def test_extractive_qa_cites_its_indexed_chunk_or_explicitly_abstains(tmp_path):
+def test_extractive_qa_cites_its_indexed_chunk_or_explicitly_abstains(tmp_path, monkeypatch):
+    trace_path = tmp_path / "qa-trace.jsonl"
+    monkeypatch.setenv("PAPERTRAIL_TRACE_JSONL", str(trace_path))
     source_root = tmp_path / "papers"
     source_root.mkdir()
     source = source_root / "synthetic.pdf"
@@ -89,6 +91,11 @@ def test_extractive_qa_cites_its_indexed_chunk_or_explicitly_abstains(tmp_path):
 
     result = ask(database, "What calibrated endpoint does the quasar assay report?",
                  mode="bm25", generate=False)
+    from papertrail.run_manifest import validate_trace_event
+    events = [json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines()]
+    assert "retrieval.completed" in {event["event_name"] for event in events}
+    assert "citation.validated" in {event["event_name"] for event in events}
+    assert all(validate_trace_event(event) == [] for event in events)
     assert result["claims"]
     assert result["completion_state"] == "evidence_only"
     for claim in result["claims"]:

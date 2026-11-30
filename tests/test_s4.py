@@ -22,7 +22,10 @@ def _paper(path: Path, title: str, sentence: str) -> None:
     doc.close()
 
 
-def test_cross_paper_evidence_stays_unclassified_until_user_labels(tmp_path):
+def test_cross_paper_evidence_stays_unclassified_until_user_labels(tmp_path, monkeypatch):
+    import json
+    trace_path = tmp_path / "approval-trace.jsonl"
+    monkeypatch.setenv("PAPERTRAIL_TRACE_JSONL", str(trace_path))
     root = tmp_path / "corpus"
     a, b = root / "paper-a.pdf", root / "paper-b.pdf"
     _paper(a, "Categorical Diffusion Paper A",
@@ -66,6 +69,11 @@ def test_cross_paper_evidence_stays_unclassified_until_user_labels(tmp_path):
     reviewed = label_evidence(db, evidence[0]["evidence_id"], "supports",
                               "Matches the claim's described method.", reviewer_id="reviewer-a")
     assert reviewed["reviewer_id"] == "reviewer-a" and reviewed["labeled_at"]
+    approval_event = next(json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines()
+                          if json.loads(line)["event_name"] == "human.reviewed")
+    assert approval_event["event_name"] == "human.reviewed"
+    assert approval_event["label"] == "supports"
+    assert "evidence_id_hash" in approval_event and "evidence_id" not in approval_event
     label_evidence(db, evidence[1]["evidence_id"], "contradicts", "The paper describes a different treatment.")
     add_gap_candidate(db, result["comparison_id"],
                       "The pilot contains no direct comparison of the two noise processes.",
