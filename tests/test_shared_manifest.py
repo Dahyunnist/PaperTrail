@@ -98,6 +98,13 @@ def test_shared_manifest_rejects_null_without_state_and_bad_state():
         validate_shared_manifest(shared)
 
 
+def test_shared_manifest_rejects_boolean_schema_version():
+    shared = to_shared_manifest(_pt_manifest())
+    shared["schema_version"] = True
+    with pytest.raises(ValueError, match="manifest identity invalid"):
+        validate_shared_manifest(shared)
+
+
 def test_shared_manifest_v2_records_observed_zero_usage_and_preserves_unknowns():
     source = _pt_manifest()
     source["usage"] = {"request_count": 0, "response_count": 0,

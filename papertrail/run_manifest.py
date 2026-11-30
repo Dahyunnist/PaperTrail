@@ -34,8 +34,11 @@ def _privacy_issues(row: dict[str, Any]) -> list[str]:
 def validate_manifest(row: dict[str, Any]) -> list[str]:
     required = {"schema_version", "run_id", "trace_id", "git_sha", "dataset_sha256", "prompt_sha256", "scorer_sha256", "split", "runtime", "model_id", "gold_source", "budget", "cost_usd", "status", "started_at", "completed_at"}
     issues = [f"missing:{key}" for key in sorted(required - row.keys())]
-    if row.get("schema_version") != 1:
+    if type(row.get("schema_version")) is not int or row["schema_version"] != 1:
         issues.append("schema_version must be 1")
+    for key in ("run_id", "trace_id"):
+        if key in row and (not isinstance(row[key], str) or not row[key].strip()):
+            issues.append(f"invalid:{key}")
     for key in ("dataset_sha256", "scorer_sha256"):
         if not isinstance(row.get(key), str) or not SHA256.fullmatch(row[key]):
             issues.append(f"invalid:{key}")
@@ -69,7 +72,9 @@ def validate_manifest(row: dict[str, Any]) -> list[str]:
         try:
             if not isinstance(value, str):
                 raise ValueError
-            datetime.fromisoformat(value.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                raise ValueError
         except ValueError:
             issues.append(f"invalid:{key}")
     budget = row.get("budget")
@@ -85,13 +90,16 @@ def validate_manifest(row: dict[str, Any]) -> list[str]:
 def validate_trace_event(row: dict[str, Any]) -> list[str]:
     issues = []
     for key in ("run_id", "trace_id", "span_id", "event_name", "timestamp"):
-        if not row.get(key):
+        if key not in row or row[key] is None or row[key] == "":
             issues.append(f"missing:{key}")
-    if row.get("event_name") not in EVENT_NAMES:
+        elif not isinstance(row[key], str) or not row[key].strip():
+            issues.append(f"invalid:{key}")
+    event_name = row.get("event_name")
+    if not isinstance(event_name, str) or event_name not in EVENT_NAMES:
         issues.append("invalid:event_name")
     else:
         from .trace import _ALLOWED
-        allowed = {"run_id", "trace_id", "span_id", "event_name", "timestamp"} | _ALLOWED[row["event_name"]]
+        allowed = {"run_id", "trace_id", "span_id", "event_name", "timestamp"} | _ALLOWED[event_name]
         issues.extend(f"unsupported_field:{key}" for key in sorted(row.keys() - allowed))
         specs = {
             "timeout": ("operation", "provider"),
@@ -135,4 +143,13 @@ def validate_trace_event(row: dict[str, Any]) -> list[str]:
                     or row["cost_usd_estimate"] != 0
                     or row.get("usage_status") != "observed_zero_requests"):
                 issues.append("invalid:evaluation_usage")
+    timestamp = row.get("timestamp")
+    try:
+        if not isinstance(timestamp, str):
+            raise ValueError
+        parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        if parsed_timestamp.tzinfo is None:
+            raise ValueError
+    except ValueError:
+        issues.append("invalid:timestamp")
     return issues + _privacy_issues(row)

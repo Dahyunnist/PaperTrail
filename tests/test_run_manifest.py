@@ -17,6 +17,41 @@ def _manifest():
             "completed_at": "2026-11-12T00:00:01Z"}
 
 
+def test_run_manifest_rejects_fabricated_required_ids_and_naive_timestamps():
+    row = _manifest() | {"run_id": [], "trace_id": " "}
+    row["started_at"] = "2026-11-12T00:00:00"
+
+    issues = validate_manifest(row)
+
+    assert "invalid:run_id" in issues
+    assert "invalid:trace_id" in issues
+    assert "invalid:started_at" in issues
+    missing_ids = _manifest()
+    missing_ids.pop("run_id")
+    missing_ids.pop("trace_id")
+    assert {"missing:run_id", "missing:trace_id"} <= set(validate_manifest(missing_ids))
+
+
+def test_run_manifest_rejects_boolean_schema_version():
+    assert "schema_version must be 1" in validate_manifest(_manifest() | {"schema_version": True})
+
+
+def test_trace_rejects_fabricated_required_fields():
+    event = {"run_id": "r", "trace_id": "t", "span_id": "s",
+             "event_name": "citation.validated", "timestamp": "2026-11-12T00:00:00Z"}
+    for field, value, expected in (("run_id", [], "invalid:run_id"),
+                                   ("trace_id", " ", "invalid:trace_id"),
+                                   ("span_id", False, "invalid:span_id"),
+                                   ("timestamp", "yesterday", "invalid:timestamp"),
+                                   ("event_name", [], "invalid:event_name")):
+        malformed = {**event, field: value}
+        assert expected in validate_trace_event(malformed)
+    missing_ids = {key: value for key, value in event.items()
+                   if key not in {"run_id", "trace_id", "span_id"}}
+    assert {"missing:run_id", "missing:trace_id", "missing:span_id"} <= set(
+        validate_trace_event(missing_ids))
+
+
 def test_shared_synthetic_manifests_and_traces_validate():
     manifests = [json.loads(line) for line in (ROOT / "evals/synthetic-run-manifests-v1.jsonl").read_text().splitlines()]
     traces = [json.loads(line) for line in (ROOT / "evals/synthetic-run-traces-v1.jsonl").read_text().splitlines()]

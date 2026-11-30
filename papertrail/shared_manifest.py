@@ -72,7 +72,8 @@ def validate_shared_manifest(value: dict[str, Any]) -> None:
         raise ValueError("timestamps invalid") from exc
     if start.tzinfo is None or end.tzinfo is None or end < start:
         raise ValueError("timestamp order invalid")
-    if value["schema_version"] != 1 or value["project"] != "PaperTrail":
+    if (type(value["schema_version"]) is not int or value["schema_version"] != 1
+            or value["project"] != "PaperTrail"):
         raise ValueError("manifest identity invalid")
     if not isinstance(value["field_status"], dict):
         raise ValueError("field_status invalid")
