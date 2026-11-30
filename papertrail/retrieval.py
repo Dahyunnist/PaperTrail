@@ -18,6 +18,11 @@ QUESTION_STOPWORDS = {"a", "an", "and", "are", "as", "at", "be", "does", "for", 
 _BUNDLE_CACHE: dict[str, tuple[int, dict[str, Any]]] = {}
 
 
+def _validate_limit(limit: int) -> None:
+    if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+        raise ValueError("limit must be >= 1")
+
+
 def _expanded_bm25_search(database: Path, query: str, limit: int,
                           source_type: str | None, principal_id: str = "local-dev") -> list[dict[str, Any]]:
     pool_size = max(limit * 4, 20)
@@ -137,6 +142,7 @@ def _load_index(database: Path, artifact: Path) -> dict[str, Any]:
 def vector_search(database: Path, query: str, limit: int = 5,
                   source_type: str | None = None,
                   artifact: Path | None = None, principal_id: str = "local-dev") -> list[dict[str, Any]]:
+    _validate_limit(limit)
     if not query.strip():
         return []
     _, np, _, _, normalize = _vector_dependencies()
@@ -179,6 +185,7 @@ def hybrid_search(database: Path, query: str, limit: int = 5,
                   source_type: str | None = None, rrf_k: int = 60,
                   bm25_weight: float = 2.0, vector_weight: float = 0.5,
                   artifact: Path | None = None, principal_id: str = "local-dev") -> list[dict[str, Any]]:
+    _validate_limit(limit)
     lexical = bm25_search(database, query, max(limit * 4, 20), source_type, principal_id=principal_id)
     latent = vector_search(database, query, max(limit * 4, 20), source_type, artifact, principal_id)
     combined: dict[str, dict[str, Any]] = {}
@@ -195,6 +202,7 @@ def hybrid_search(database: Path, query: str, limit: int = 5,
 def retrieve(database: Path, query: str, limit: int = 5,
              source_type: str | None = None, mode: str = "bm25",
              artifact: Path | None = None, principal_id: str = "local-dev") -> list[dict[str, Any]]:
+    _validate_limit(limit)
     if mode in {"bm25", "bm25_expanded", "vector", "hybrid"}:
         if mode == "bm25":
             rows = bm25_search(database, query, limit, source_type, principal_id=principal_id)

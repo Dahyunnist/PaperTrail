@@ -43,3 +43,7 @@ P9 历史报告显示本机 CrossEncoder 权重缺失；本次运行环境也没
 ## 2026-11-30 合成排序确定性补记
 
 审计 PT-2 dense 路径发现：相同余弦分数依赖 NumPy `argsort` 的并列次序，未定义稳定的 tie-break。现在分数降序后按 `chunk_id` 升序；内存合成向量测试用两个同分块核验次序。`tests/test_pt2_synthetic_retrieval.py`、`tests/test_pt2_hybrid_version_lifecycle.py`、`tests/test_evaluate.py` 共 15 项通过。该修改只证明并列排序确定性，不代表检索质量提升。未读真实 PDF、gold 或索引，未调用模型。真实完整 gold coverage、跨页/双栏真实文献效果仍未重新验收；PT-1 双人标注暂停是阻塞。
+
+## 检索 limit 输入门禁（2026-11-30）
+
+纯内存入口测试发现，`retrieve`、dense 与 hybrid 未统一验证 `limit`；零、负数、布尔值及非整数可能继续进入检索路径，行为依模式而异。现在三入口都在 IO 前拒绝无效值，要求正整数。合成参数化测试覆盖 3 个入口 × 5 种非法值：**15 passed**，全程用 IO fail-fast stub，无 PDF、gold 或索引。此修复约束 API 输入，不代表检索效果变化；PT-1 继续暂停。
