@@ -109,6 +109,12 @@ def _claim_support_acceptance_rate(model: bool, accepted: int, reviewed: int) ->
     return accepted / reviewed
 
 
+def _citation_precision(matching: int, total: int) -> float | None:
+    if total <= 0:
+        return None
+    return matching / total
+
+
 def _run_mode(database: Path, items: list[dict[str, Any]], mode: str,
               model: bool, artifact: Path | None = None, limit: int = 5) -> dict[str, Any]:
     if model and not os.environ.get("PAPERTRAIL_LLM_MODEL"):
@@ -205,7 +211,7 @@ def _run_mode(database: Path, items: list[dict[str, Any]], mode: str,
             "unsupported_claim_case_rate": _outcome_rate(cases, "unsupported_claim"),
             "mean_latency_ms": statistics.mean(latencies) if latencies else 0,
             "median_latency_ms": statistics.median(latencies) if latencies else 0,
-            "citation_precision_at_gold_pages": matching_citations / len(citations) if citations else 0,
+            "citation_precision_at_gold_pages": _citation_precision(matching_citations, len(citations)),
             "claim_support_acceptance_rate": _claim_support_acceptance_rate(
                 model, accepted_claims, reviewed_claims),
             "reviewed_claims": reviewed_claims, "rejected_claims": reviewed_claims - accepted_claims,

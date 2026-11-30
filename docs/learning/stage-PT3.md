@@ -124,3 +124,7 @@ flowchart LR
 ## 未审查摘录的支持率不适用（2026-11-30）
 
 报告此前把 extractive 模式返回的逐字摘录计为已审查 claim，因此可能显示 100% 支持通过；该模式没有模型支持性审查。现在仅 model-reviewed 路径计算 `claim_support_acceptance_rate`；extractive 或无已审查 claim 时返回 `null`。纯内存测试核验不适用、3/4 和空分母：**1 passed**。未读取、生成或测试 PDF/gold，未调用模型；不代表真实质量变化。
+
+## 无引用时的引用 precision 分母（2026-11-30）
+
+评测报告在没有任何引用时把 `citation_precision_at_gold_pages` 输出为 `0.0`，混淆“无可计算分母”和“引用全不匹配”。现在无引用返回 `null`；有引用时按匹配引用数/总引用数计算。纯内存测试核验空分母和 1/2：**1 passed**。未读取、生成或测试 PDF/gold，未调用模型；只修正指标含义。

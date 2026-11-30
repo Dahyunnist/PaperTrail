@@ -132,6 +132,13 @@ def test_extractive_excerpts_are_not_counted_as_claim_support_reviews():
     assert _claim_support_acceptance_rate(model=True, accepted=0, reviewed=0) is None
 
 
+def test_citation_precision_is_not_applicable_without_citations():
+    from papertrail.evaluate_qa import _citation_precision
+
+    assert _citation_precision(0, 0) is None
+    assert _citation_precision(1, 2) == 0.5
+
+
 def test_partial_answer_does_not_count_as_complete_answer():
     from papertrail.evaluate_qa import _complete_answer_rate
 
