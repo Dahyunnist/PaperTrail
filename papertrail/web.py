@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import ipaddress
 import json
@@ -28,6 +29,13 @@ from .workspace import (create_note, dashboard_stats, delete_note, ensure_worksp
 
 WEB_RETRIEVAL_MODES = {"bm25", "vector", "hybrid", "bge", "hybrid_bge", "hybrid_bge_wide",
                        "hybrid_bge_dense_rerank", "hybrid_bge_rerank"}
+
+
+def _safe_export_query_id(value: str | None) -> str | None:
+    """Keep export correlation without echoing arbitrary caller-supplied text."""
+    if not isinstance(value, str) or not value:
+        return None
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
@@ -162,9 +170,12 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
                         continue
                 except ValueError:
                     continue
-                records.append({"record_type": "retrieval_result", "query_id": request.args.get("query_id"), "source_sha256": metadata["sha256"],
-                                "pdf_page": page, "chunk_id": row["chunk_id"],
-                                "rank_score": row["rank_score"]})
+                records.append({
+                    "record_type": "retrieval_result",
+                    "query_id": _safe_export_query_id(request.args.get("query_id")),
+                    "source_sha256": metadata["sha256"], "pdf_page": page,
+                    "chunk_id": row["chunk_id"], "rank_score": row["rank_score"],
+                })
             body = "".join(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n"
                            for record in records)
             response = make_response(body)

@@ -135,3 +135,7 @@ PT4 ACL 定向回归：42 passed。全仓回归：86 passed；单独运行被排
 ## MCP search 与 direct-resource 无身份拒绝（2026-11-30）
 
 纯内存审查 `tools/call` search 与 `resources/read` direct-resource 两条入口。两者在触及数据库前都要求由服务端注入 `Principal`；请求体伪造 `user_id` 或 `principal` 不能代替它。现有代码已满足拒绝合同，无需改生产逻辑；新增同一参数化回归锁定两条路径的 `-32001` 响应。`tests/test_mcp_handle_validation.py`：**4 passed**。占位数据库未打开；未读文献、PDF、gold、索引语料或用户文件，未调用模型。此检查证明无可信身份时 fail-closed，不替代 collection owner 的持久化集成验收；PT-1 与真实论文验收仍暂停。
+
+## 检索 JSONL 查询标识隐私（2026-11-30）
+
+静态审计确认 `/api/search.jsonl` 输出固定检索元数据字段，不输出正文、标题或路径；已有回归覆盖 A/B ACL 与来源换版后旧 SHA 不再导出，本轮未运行这些会建合成索引的测试。发现可选 `query_id` 由请求参数原样回显，可被滥用携带任意文本或秘密。现在保留可关联性但只导出其 SHA-256。纯内存回归验证原值不回显且映射确定；`tests/test_pt4_jsonl_export_privacy.py`：**1 passed**。本检查针对 retrieval-only JSONL；不把包含问题、答案和已核验证据摘录的 answer-eval JSONL 宣称为无内容导出。未读 PDF、gold 或索引，未调用模型。
