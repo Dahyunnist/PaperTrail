@@ -47,3 +47,7 @@ P9 历史报告显示本机 CrossEncoder 权重缺失；本次运行环境也没
 ## 检索 limit 输入门禁（2026-11-30）
 
 纯内存入口测试发现，`retrieve`、dense 与 hybrid 未统一验证 `limit`；零、负数、布尔值及非整数可能继续进入检索路径，行为依模式而异。现在三入口都在 IO 前拒绝无效值，要求正整数。合成参数化测试覆盖 3 个入口 × 5 种非法值：**15 passed**，全程用 IO fail-fast stub，无 PDF、gold 或索引。此修复约束 API 输入，不代表检索效果变化；PT-1 继续暂停。
+
+## 多子问题证据槽来源完整性（2026-11-30）
+
+静态审查发现多子问题覆盖曾只看 passage 的 `subquestion_ids`；缺 `paper_id`、`version_id` 或 `chunk_id` 的 passage 仍能填满槽位。现在只有三个来源/版本/段落标识均为非空字符串的 passage 才能覆盖子问题；槽编号也必须是范围内的非布尔整数。纯内存合成 passage 回归覆盖完整双来源、缺任一来源标识及无效槽编号，先失败后修复。`tests/test_pt2_qa_slots.py`：**5 passed**。测试不建库、不读 PDF/gold/索引、不调用模型。该门禁验证结构完整性，不判定 passage 对 claim 的语义支持；真实 PT-2 质量仍受 PT-1 双人标注暂停影响。
