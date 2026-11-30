@@ -88,3 +88,9 @@ flowchart LR
 ## 五分钟演示与对外边界
 
 演示步骤见 [五分钟本地演示](../demo-5-minutes.md)。可描述为“构建 PaperTrail 本地论文证据检索原型，比较 BM25、字符向量和 RRF；实现版本哈希、页码、原文级引用校验、支持审查及缺项输出；用单篇真实论文开发集和小型合成诊断集分析失败”。不可声称生产级 RAG、普遍准确率或真实文献跨论文能力已验证。真实语料仅有 1 篇许可文字明确的开发论文，没有独立测试论文集。
+
+## 2026-11-30 纯内存 claim 合成回归
+
+`tests/test_qa_evidence_balance.py` 现用内存合成证据检查完整答案与部分答案：仅 Alpha claim 通过时保留该 claim，明确列出缺少的 Beta 子问题，并保留 `version_id` 到 claim 支持证据。定向运行 `tests/test_qa_evidence_balance.py tests/test_pt3_adversarial_synthetic.py tests/test_pt3_citation_failure_paths.py`：**6 passed**。既有引用失败测试覆盖错 PDF hash、错页、伪造引文、错 chunk 和 OCR 来源拒绝；合成版本生命周期测试覆盖更新后旧版本不再返回。此次新增断言只用内存数据；定向旧测试会创建并读取临时合成 PDF。未读私人 PDF、未读取 gold、未调用模型。
+
+这些结果仅证明合成确定性路径。真实论文 claim 支持率、错误拒答率与 20 题验收仍 blocked：PT-1 双人标注暂停，真实 gold 不可用。
