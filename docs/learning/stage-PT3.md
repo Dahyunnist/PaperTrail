@@ -128,3 +128,7 @@ flowchart LR
 ## 无引用时的引用 precision 分母（2026-11-30）
 
 评测报告在没有任何引用时把 `citation_precision_at_gold_pages` 输出为 `0.0`，混淆“无可计算分母”和“引用全不匹配”。现在无引用返回 `null`；有引用时按匹配引用数/总引用数计算。纯内存测试核验空分母和 1/2：**1 passed**。未读取、生成或测试 PDF/gold，未调用模型；只修正指标含义。
+
+## Readiness gate 畸形题目 ID 失败关闭（2026-11-30）
+
+纯内存审查发现，标注行的 `task_id` 若是列表等不可哈希值，首轮会正确判为无效，但后续证据覆盖检查仍把它用于字典查询，触发 `TypeError` 而非返回 blocked。先添加回归并确认崩溃；现在后续检查跳过无效 ID，gate 返回 `blocked`，不输出准确率。`tests/test_acceptance_gate.py`：**17 passed**。未读取、生成或测试 PDF/gold/索引，未调用模型。真实 PT-3 质量仍因 PT-1 双人标注暂停而未验收。

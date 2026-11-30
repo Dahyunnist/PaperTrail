@@ -61,6 +61,8 @@ def assess_acceptance(gold_source: str | None, annotations: list[dict[str, Any]]
         if not isinstance(row, dict):
             continue
         task_id = row.get("task_id")
+        if not isinstance(task_id, str) or not task_id.strip():
+            continue
         if row.get("answerability") == "answerable" and not spans_by_task.get(task_id):
             issues.append(f"evidence_span_missing:{task_id}")
     issues = list(dict.fromkeys(issues))

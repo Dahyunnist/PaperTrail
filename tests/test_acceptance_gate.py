@@ -108,3 +108,14 @@ def test_acceptance_gate_blocks_evidence_for_unknown_task():
     assert result["status"] == "blocked"
     assert result["accuracy"] is None
     assert "evidence_span_task_unknown:SYN-UNKNOWN" in result["issues"]
+
+
+def test_acceptance_gate_blocks_unhashable_annotation_task_id_without_crashing():
+    annotations, spans = _fixture()
+    annotations[0]["task_id"] = []
+
+    result = assess_acceptance("synthetic_fixture", annotations, spans)
+
+    assert result["status"] == "blocked"
+    assert result["accuracy"] is None
+    assert "annotation_task_id_missing_or_duplicate" in result["issues"]
