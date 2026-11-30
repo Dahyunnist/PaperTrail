@@ -103,6 +103,12 @@ def _result_outcome_class(result: dict[str, Any], expected_abstain: bool) -> str
                            "unsupported_claim": unsupported}, expected_abstain)
 
 
+def _claim_support_acceptance_rate(model: bool, accepted: int, reviewed: int) -> float | None:
+    if not model or reviewed <= 0:
+        return None
+    return accepted / reviewed
+
+
 def _run_mode(database: Path, items: list[dict[str, Any]], mode: str,
               model: bool, artifact: Path | None = None, limit: int = 5) -> dict[str, Any]:
     if model and not os.environ.get("PAPERTRAIL_LLM_MODEL"):
@@ -200,7 +206,8 @@ def _run_mode(database: Path, items: list[dict[str, Any]], mode: str,
             "mean_latency_ms": statistics.mean(latencies) if latencies else 0,
             "median_latency_ms": statistics.median(latencies) if latencies else 0,
             "citation_precision_at_gold_pages": matching_citations / len(citations) if citations else 0,
-            "claim_support_acceptance_rate": accepted_claims / reviewed_claims if reviewed_claims else None,
+            "claim_support_acceptance_rate": _claim_support_acceptance_rate(
+                model, accepted_claims, reviewed_claims),
             "reviewed_claims": reviewed_claims, "rejected_claims": reviewed_claims - accepted_claims,
             "by_question_type": by_type,
             "api_requests": sum(int((row["usage"] or {}).get("request_count") or 0) for row in cases),

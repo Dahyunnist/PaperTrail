@@ -124,6 +124,14 @@ def test_rejected_irrelevant_claim_is_not_scored_as_unsupported():
     assert _result_outcome_class(result, expected_abstain=True) == "unsupported_claim"
 
 
+def test_extractive_excerpts_are_not_counted_as_claim_support_reviews():
+    from papertrail.evaluate_qa import _claim_support_acceptance_rate
+
+    assert _claim_support_acceptance_rate(model=False, accepted=4, reviewed=4) is None
+    assert _claim_support_acceptance_rate(model=True, accepted=3, reviewed=4) == 0.75
+    assert _claim_support_acceptance_rate(model=True, accepted=0, reviewed=0) is None
+
+
 def test_partial_answer_does_not_count_as_complete_answer():
     from papertrail.evaluate_qa import _complete_answer_rate
 
