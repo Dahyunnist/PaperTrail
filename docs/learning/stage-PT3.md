@@ -129,6 +129,10 @@ flowchart LR
 
 评测报告在没有任何引用时把 `citation_precision_at_gold_pages` 输出为 `0.0`，混淆“无可计算分母”和“引用全不匹配”。现在无引用返回 `null`；有引用时按匹配引用数/总引用数计算。纯内存测试核验空分母和 1/2：**1 passed**。未读取、生成或测试 PDF/gold，未调用模型；只修正指标含义。
 
+## 部分证据覆盖与缺失槽报告（2026-11-30）
+
+PT-2 的 provenance 门禁可将缺来源/版本/passage ID 的子问题槽标为缺证据；答案组装仍直接信任审查结果的 `covered_subquestions`，可能报告 `coverage_complete=false`，却把该槽从结构化 `missing_subquestions` 中漏掉。现将审查覆盖与有来源、版本、passage ID 的证据槽取交集，并用同一缺失列表生成部分答案提示。纯内存双题 passage 回归覆盖“审查声称全覆盖但 B 槽无合格来源”与完整双来源情况，并核对 complete-answer 指标分别为 0 与 1；另用 stubbed `chat_json` 验证无 `evidence_ids` 的 claim 经一次合成修复后仍被拒绝。`tests/test_pt3_partial_coverage.py tests/test_pt2_qa_slots.py`：**8 passed**。未读 PDF、gold、索引或用户文件，未调用模型；只验证答案状态、来源结构与确定性指标，不证明语义支持。PT-1 双人标注和真实 PT-3 验收继续暂停。
+
 ## Readiness gate 畸形题目 ID 失败关闭（2026-11-30）
 
 纯内存审查发现，标注行的 `task_id` 若是列表等不可哈希值，首轮会正确判为无效，但后续证据覆盖检查仍把它用于字典查询，触发 `TypeError` 而非返回 blocked。先添加回归并确认崩溃；现在后续检查跳过无效 ID，gate 返回 `blocked`，不输出准确率。`tests/test_acceptance_gate.py`：**17 passed**。未读取、生成或测试 PDF/gold/索引，未调用模型。真实 PT-3 质量仍因 PT-1 双人标注暂停而未验收。
