@@ -130,6 +130,10 @@ def test_comparison_matrix_requires_sources_and_preserves_incompatible_conflicti
     with pytest.raises(ValueError, match="EvidenceSpan must match its paper"):
         validate_comparison_matrix(papers, dimensions, cells,
                                    {**spans, "paper-a-effect": malformed_sha})
+    invalid_stance = dict(spans["paper-a-effect"], stance="fabricated")
+    with pytest.raises(ValueError, match="EvidenceSpan must match its paper"):
+        validate_comparison_matrix(papers, dimensions, cells,
+                                   {**spans, "paper-a-effect": invalid_stance})
     missing_reason = [dict(cell, reason="") if cell["status"] == "not_comparable" else cell
                       for cell in cells]
     with pytest.raises(ValueError, match="not_comparable cell requires a reason"):

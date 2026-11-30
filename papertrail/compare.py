@@ -76,7 +76,9 @@ def validate_comparison_matrix(paper_ids: list[str], dimensions: list[str],
                     or not isinstance(span.get("pdf_page"), int) or isinstance(span.get("pdf_page"), bool)
                     or span["pdf_page"] < 1 or not isinstance(span.get("chunk_id"), str)
                     or not span["chunk_id"].strip() or not isinstance(span.get("quote"), str)
-                    or not span["quote"].strip()):
+                    or not span["quote"].strip()
+                    or ("stance" in span and (not isinstance(span["stance"], str)
+                                                or span["stance"] not in LABELS))):
                 raise ValueError("matrix EvidenceSpan must match its paper and include version, SHA, page, chunk, and quote")
             spans.append(dict(span))
         normalized.append({"paper_id": paper_id, "dimension": dimension,
