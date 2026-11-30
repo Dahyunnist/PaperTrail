@@ -56,7 +56,8 @@ def validate_comparison_matrix(paper_ids: list[str], dimensions: list[str],
             span = evidence_spans.get(span_id)
             if (not isinstance(span, dict) or span.get("paper_id") != paper_id
                     or not isinstance(span.get("version_id"), str) or not span["version_id"].strip()
-                    or not isinstance(span.get("sha256"), str) or len(span["sha256"]) != 64
+                    or not isinstance(span.get("sha256"), str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", span["sha256"])
                     or not isinstance(span.get("pdf_page"), int) or isinstance(span.get("pdf_page"), bool)
                     or span["pdf_page"] < 1 or not isinstance(span.get("chunk_id"), str)
                     or not span["chunk_id"].strip() or not isinstance(span.get("quote"), str)

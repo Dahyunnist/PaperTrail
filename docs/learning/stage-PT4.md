@@ -107,3 +107,7 @@ PT4 ACL 定向回归：42 passed。全仓回归：86 passed；单独运行被排
 定向命令 `tests/test_access_control.py tests/test_mcp_stdio_auth_boundary.py`：**25 passed**。覆盖全组 ACL、MCP stdio、换版/删除失效、答案导出来源/引文验证与人工审阅归属；全用临时合成来源和数据库，无私人 PDF/gold、模型或远端写入。
 
 此修复只规范合成与应用输入错误分类，不代表部署身份/MCP host 验收通过。PT-1 标注仍暂停，PT-2/3 真实文献质量关口未通过。
+
+## EvidenceSpan 哈希格式门禁（2026-11-30）
+
+纯内存比较矩阵复核发现，EvidenceSpan 的 `sha256` 仅检查 64 字符长度；64 个非十六进制字符也会通过。先在既有矩阵夹具加 `g` 重复 64 次的负例，确认校验器未拒绝；现在要求完整匹配 64 位小写十六进制。只运行 `tests/test_s4.py::test_comparison_matrix_requires_sources_and_preserves_incompatible_conflicting_cells`：**1 passed**。未读、生成或测试 PDF/gold，未调用模型；该修复只验证哈希格式，不验证来源内容或比较语义。
