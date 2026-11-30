@@ -131,3 +131,7 @@ PT4 ACL 定向回归：42 passed。全仓回归：86 passed；单独运行被排
 ## MCP 请求形状失败关闭（2026-11-30）
 
 纯内存调用发现，MCP 请求的 `params` 若为数组，`initialize` 会因调用 `.get()` 抛 `AttributeError`，而非返回协议错误。新增回归先复现崩溃；现在非对象请求返回 `-32600`，非对象参数返回 `-32602`，通知仍不产生响应。`tests/test_mcp_handle_validation.py`：**2 passed**。测试只传内存请求与未使用的占位数据库路径；未打开文件、PDF、gold 或索引，未调用模型。此项只验证请求形状处理，不替代部署认证验收；真实 PT-4/跨论文验收仍受 PT-1 双人标注暂停影响。
+
+## MCP search 与 direct-resource 无身份拒绝（2026-11-30）
+
+纯内存审查 `tools/call` search 与 `resources/read` direct-resource 两条入口。两者在触及数据库前都要求由服务端注入 `Principal`；请求体伪造 `user_id` 或 `principal` 不能代替它。现有代码已满足拒绝合同，无需改生产逻辑；新增同一参数化回归锁定两条路径的 `-32001` 响应。`tests/test_mcp_handle_validation.py`：**4 passed**。占位数据库未打开；未读文献、PDF、gold、索引语料或用户文件，未调用模型。此检查证明无可信身份时 fail-closed，不替代 collection owner 的持久化集成验收；PT-1 与真实论文验收仍暂停。
