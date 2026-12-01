@@ -141,3 +141,7 @@ PT4 ACL 定向回归：42 passed。全仓回归：86 passed；单独运行被排
 审计确认 `/api/search.jsonl` 只输出检索元数据，不输出正文、标题或路径；发现可选 `query_id` 原样回显任意调用方文本。现改为输出其 SHA-256，并补纯内存映射测试及路由回归，防止实现接线漏掉脱敏。`tests/test_pt4_jsonl_export_privacy.py` 与 `test_jsonl_search_export_hashes_caller_supplied_query_id`：各 **1 passed**。
 
 本轮另跑 9 项既有合成集成回归：stdio MCP 注入身份与 A/B scope；MCP direct reads/resources collection ACL；collection search/direct read ACL；reconcile 更新/删除后的版本可见性；替换/删除后旧 citation 失效及增量重建；web/MCP 旧版本隐藏；search JSONL ACL、正文省略及旧 SHA 过滤。9 项全部通过。测试自动创建的数据留在新的 `.tmp/pt4-synthetic-1977f703990441a9a0c65139e55cd3d9/` 和 `.tmp/pt4-export-bc3e609b1bd84010ba0f30feef64bcf3/`，均未清理；不涉及用户文档或现有索引。本检查针对 retrieval-only JSONL；answer-eval JSONL 仍包含人工评审所需的问题、答案和已核验证据摘录。未读 PDF、gold 或索引内容，未调用模型。
+
+## 离线 follow-up 与引用完整性（2026-12-01）
+
+将短追问上下文拼接提为纯函数，保留原规则；引用完整性现在统一要求来源 ID、版本 ID、SHA-256、正整数页码、passage ID 与非空引文。Evidence slot 覆盖及生成 claim 接受都复用此门禁；缺任一字段的来源不能支撑 complete，也不能进入已接受 claim。`tests/test_pt2_qa_slots.py` 单测 **7 passed**；与 PT-3 partial coverage 合跑 **10 passed**。覆盖追问改写、完整/缺字段引用及无效槽位。只用内存合成对象，未读 PDF、gold 或索引，未调用模型。未有合格公开 bad-case，本阶段 bad-case 复测仍 blocked。

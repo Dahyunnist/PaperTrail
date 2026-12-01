@@ -8,6 +8,7 @@ def test_partial_evidence_overrides_judge_completion_and_reports_missing_slot():
     questions = ["Synthetic source A result?", "Synthetic source B result?"]
     passages = [
         {"paper_id": "paper-a", "version_id": "version-a", "chunk_id": "passage-a",
+         "sha256": "a" * 64, "pdf_page": 1, "quote": "Synthetic passage A.",
          "subquestion_ids": [0]},
     ]
     missing_evidence = qa._missing_evidence_subquestions(passages, questions)
@@ -26,8 +27,10 @@ def test_complete_evidence_keeps_each_source_version_and_passage_slot():
     questions = ["Synthetic source A result?", "Synthetic source B result?"]
     passages = [
         {"paper_id": "paper-a", "version_id": "version-a", "chunk_id": "passage-a",
+         "sha256": "a" * 64, "pdf_page": 1, "quote": "Synthetic passage A.",
          "subquestion_ids": [0]},
         {"paper_id": "paper-b", "version_id": "version-b", "chunk_id": "passage-b",
+         "sha256": "b" * 64, "pdf_page": 2, "quote": "Synthetic passage B.",
          "subquestion_ids": [1]},
     ]
     missing_evidence = qa._missing_evidence_subquestions(passages, questions)

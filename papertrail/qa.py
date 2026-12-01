@@ -258,9 +258,7 @@ def _missing_evidence_subquestions(evidence: list[dict[str, Any]],
     """Count a decomposed slot only when passage provenance is complete."""
     covered: set[int] = set()
     for item in evidence:
-        if not isinstance(item, dict) or any(
-                not isinstance(item.get(key), str) or not item[key].strip()
-                for key in ("paper_id", "version_id", "chunk_id")):
+        if not _citation_reference_complete(item):
             continue
         slots = item.get("subquestion_ids")
         if not isinstance(slots, list):
@@ -286,6 +284,25 @@ def _verified_subquestion_coverage(subquestions: list[str], covered: Any,
     missing = [question for slot, question in enumerate(subquestions)
                if slot not in confirmed]
     return confirmed, missing, reported_complete is True and not missing
+
+
+def _rewrite_followup_query(previous_question: str | None, question: str) -> tuple[str | None, str]:
+    """Use prior question as context for short follow-ups without model calls."""
+    if previous_question and len(re.findall(r"[\w]+", question)) <= 3:
+        return previous_question, previous_question + " " + question
+    return None, question
+
+
+def _citation_reference_complete(item: Any) -> bool:
+    if not isinstance(item, dict):
+        return False
+    if any(not isinstance(item.get(key), str) or not item[key].strip()
+           for key in ("paper_id", "version_id", "chunk_id", "quote")):
+        return False
+    page = item.get("pdf_page")
+    return (isinstance(item.get("sha256"), str)
+            and re.fullmatch(r"[0-9a-f]{64}", item["sha256"]) is not None
+            and type(page) is int and page > 0)
 
 
 def _screen_evidence(question: str, rows: list[dict[str, Any]], model: str) -> dict[str, Any]:
@@ -565,11 +582,8 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
             raise ValueError("conversation not found")
         if previous is None and owner:
             raise ValueError("该对话尚无历史问题")
-        context_query = None
-        retrieval_query = question
-        if previous and len(re.findall(r"[\w]+", question)) <= 3:
-            context_query = previous["question"]
-            retrieval_query = context_query + " " + question
+        context_query, retrieval_query = _rewrite_followup_query(
+            previous["question"] if previous else None, question)
         search_queries = subquestions if len(subquestions) > 1 else [retrieval_query]
         search_mode = "bm25_expanded" if model and mode == "bm25" else mode
         query_hash = hashlib.sha256(json.dumps(
@@ -842,7 +856,10 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
             generation_usage = _add_usage(_add_usage(retrieval_usage, screen_usage), synthesis["usage"])
             generated_claims = [item for item in generated_claims
                                 if item["support"] == "supported" and item.get("relevant", True)
-                                and item.get("evidence_mapping_valid", True)]
+                                and item.get("evidence_mapping_valid", True)
+                                and all(0 <= index < len(evidence)
+                                        and _citation_reference_complete(evidence[index])
+                                        for index in item.get("evidence_ids", []))]
             rejected_claim_count = reviewed_claim_count - len(generated_claims)
         except (RuntimeError, ValueError) as exc:
             synthesis_error = str(exc)
