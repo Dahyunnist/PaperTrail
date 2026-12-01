@@ -55,3 +55,7 @@ P9 历史报告显示本机 CrossEncoder 权重缺失；本次运行环境也没
 ## 横向 manifest 与 trace 必填字段收紧（2026-11-30）
 
 对照共享 v1 schema 与 PT `run_manifest` validator，发现 PT validator 接受 `schema_version=true`，manifest 的 `run_id=[]`、空白 `trace_id` 与无时区时间戳；trace validator 也接受空白 ID、无效时间戳，并会因列表型 `event_name` 抛 `TypeError`。现在版本必须是严格整数，manifest ID 必须是非空字符串、时间戳须带时区；trace 的 run/trace/span ID、事件名和带时区时间戳均严格校验。纯对象测试也确认缺失 ID 被拒绝。定向回归、trace 与 shared manifest 套件：**27 passed**。未读 PDF、gold 或索引，未调用模型；只验证字段合同，不证明运行记录来源真实。
+
+## 固定合成检索基线复跑（2026-12-01）
+
+运行 `tests/test_pt2_synthetic_retrieval.py::test_frozen_synthetic_fixture_has_full_evidence_coverage`：**1 passed**。固定样本为 3 篇脚本生成的合成文献、3 个查询、BM25/dense/RRF 共 9 个运行；每个结果均完整覆盖预设 evidence set，重复输出哈希一致。冻结题集 SHA-256：`003e7b11fc8ce3309cc12df140ce408b8f3f42ba58d52a4e093d0832c70a6269`。此测试只验 top-20 完整覆盖与确定性，不产出 Recall@5/10 或延迟统计；token 不适用。BGE、rerank、核验/拒答臂未运行，因本轮禁止模型调用，不能伪称四臂完成。该合成结果不代表真实文献质量；PT-1 双标仍 blocked。测试新建合成 PDF/索引仅存于 `.tmp/pt2-ablation-3d7c58a799244d6aabff13f08f2df8b2/`，保留未删；未读私人 PDF、gold 或现有索引，未调用模型。
