@@ -116,7 +116,7 @@ def run(directory: Path, output: Path) -> dict:
     index = index_selection(db, sources, selection)
     vector_artifact = directory / "synthetic-vectors.joblib"
     build_vector_index(db, vector_artifact)
-    methods = {"bm25": "bm25", "dense": "vector", "rrf": "hybrid"}
+    methods = {"bm25": "bm25", "bm25_expanded": "bm25_expanded", "dense": "vector", "rrf": "hybrid"}
     records = []
     latency_ms = []
     for case in CASES:

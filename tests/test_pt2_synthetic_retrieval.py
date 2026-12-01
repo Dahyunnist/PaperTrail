@@ -18,8 +18,8 @@ def test_frozen_synthetic_fixture_has_full_evidence_coverage(tmp_path):
     repeated_rows = [json.loads(line) for line in repeated_path.read_text(encoding="utf-8").splitlines()]
     assert result["fixture_version"] == "pt2-synthetic-evidence-v1"
     assert len(result["pdf_sha256"]) == 3
-    assert len(rows) == 9
-    assert {row["method"] for row in rows} == {"bm25", "dense", "rrf"}
+    assert len(rows) == len(evaluate.CASES) * 4
+    assert {row["method"] for row in rows} == {"bm25", "bm25_expanded", "dense", "rrf"}
     assert all(row["complete_evidence_set"] and not row["missing_evidence"] for row in rows)
     assert all(row["gold_document_ids"] for row in rows)
     assert all(all(hit["rank"] > 0 and isinstance(hit["score"], float) for hit in row["hit_evidence"])
