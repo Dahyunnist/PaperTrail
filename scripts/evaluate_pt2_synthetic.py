@@ -7,6 +7,9 @@ import json
 import os
 from pathlib import Path
 import sys
+import math
+import statistics
+import time
 
 import fitz
 
@@ -30,6 +33,48 @@ PAGES = [
     ("Synthetic Retrieval Beta", "Results", "Cobalt retention was 73 percent after the controlled wash cycle."),
     ("Synthetic Retrieval Noise", "Background", "The control panel uses routine weekly inspection and a neutral storage rack."),
 ]
+GOLD_DOCUMENT_IDS = {
+    "amber calibration protocol": "synthetic-0",
+    "cobalt retention was 73 percent": "synthetic-1",
+}
+GOLD_DOCUMENT_IDS_SHA256 = hashlib.sha256(json.dumps(
+    GOLD_DOCUMENT_IDS, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+BLOCKED_ARMS = {
+    "bge_rrf": "blocked: model call disabled",
+    "bge_rrf_rerank": "blocked: model call disabled",
+    "verified_abstention": "blocked: answer generation disabled",
+}
+
+
+def score_results(records: list[dict], latency_ms: list[dict]) -> dict:
+    methods = sorted({row["method"] for row in records})
+    metrics = {}
+    for method in methods:
+        rows = [row for row in records if row["method"] == method]
+        times = sorted(item["elapsed_ms"] for item in latency_ms if item["method"] == method)
+        method_metrics = {"queries": len(rows), "gold_document_ids": sorted({
+            document_id for row in rows for document_id in row["gold_document_ids"]})}
+        for k in (5, 10):
+            found_count = sum(sum(hit["evidence"] in row["gold_evidence"] and hit["rank"] <= k
+                                  for hit in row["hit_evidence"])
+                              for row in rows)
+            gold_count = sum(len(row["gold_evidence"]) for row in rows)
+            method_metrics[f"recall@{k}"] = found_count / gold_count if gold_count else None
+            method_metrics[f"answerable_retrieval_accuracy@{k}"] = (
+                sum(any(hit["rank"] <= k for hit in row["hit_evidence"]) for row in rows) / len(rows)
+                if rows else None)
+            method_metrics[f"complete_evidence_coverage@{k}"] = (
+                sum(all(any(hit["evidence"] == quote and hit["rank"] <= k
+                            for hit in row["hit_evidence"]) for quote in row["gold_evidence"])
+                    for row in rows) / len(rows) if rows else None)
+        method_metrics["retrieval_latency_ms_p50"] = statistics.median(times) if times else None
+        method_metrics["retrieval_latency_ms_p95"] = (
+            times[max(0, math.ceil(0.95 * len(times)) - 1)] if times else None)
+        method_metrics["token_usage"] = None
+        metrics[method] = method_metrics
+    return {"fixture_only": True, "metrics": metrics,
+            "gold_document_ids_sha256": GOLD_DOCUMENT_IDS_SHA256,
+            "blocked_arms": dict(BLOCKED_ARMS)}
 
 
 def build_fixture(directory: Path) -> tuple[Path, Path, Path, dict[str, str]]:
@@ -73,19 +118,27 @@ def run(directory: Path, output: Path) -> dict:
     build_vector_index(db, vector_artifact)
     methods = {"bm25": "bm25", "dense": "vector", "rrf": "hybrid"}
     records = []
+    latency_ms = []
     for case in CASES:
         for label, mode in methods.items():
+            started = time.perf_counter_ns()
             hits = retrieve(db, case["query"], 20, "original_pdf", mode, vector_artifact)
+            elapsed_ms = (time.perf_counter_ns() - started) / 1_000_000
+            latency_ms.append({"case_id": case["id"], "method": label, "elapsed_ms": elapsed_ms})
             found = []
             for rank, hit in enumerate(hits, 1):
                 value = _evidence_key(hit)
                 if value and value not in [item["evidence"] for item in found]:
                     # BLAS may vary in the last few float32 bits across identical SVD builds.
                     # Keep the report stable while retaining useful score precision.
-                    found.append({"evidence": value, "rank": rank, "score": round(float(hit.get("rank_score", 0.0)), 4)})
+                    document_id = next((doc_id for quote, doc_id in GOLD_DOCUMENT_IDS.items()
+                                        if quote == value), None)
+                    found.append({"evidence": value, "document_id": document_id,
+                                  "rank": rank, "score": round(float(hit.get("rank_score", 0.0)), 4)})
             found_quotes = [item["evidence"] for item in found]
             missing = [quote for quote in case["gold"] if quote not in found_quotes]
             records.append({"case_id": case["id"], "method": label, "query_sha256": hashlib.sha256(case["query"].encode()).hexdigest(),
+                           "gold_document_ids": sorted({GOLD_DOCUMENT_IDS[quote] for quote in case["gold"]}),
                            "gold_evidence": case["gold"], "hit_evidence": found, "missing_evidence": missing,
                            "complete_evidence_set": not missing,
                            "failure_attribution": [] if not missing else ["target evidence absent from returned top-20 chunks"],
@@ -94,7 +147,8 @@ def run(directory: Path, output: Path) -> dict:
     output.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in records), encoding="utf-8")
     return {"fixture_version": FIXTURE_VERSION, "frozen_set_sha256": FROZEN_SHA256,
             "index": index, "pdf_sha256": pdf_hashes,
-            "results": records, "report_sha256": _hash(output)}
+            "results": records, "report_sha256": _hash(output),
+            "metrics": score_results(records, latency_ms)}
 
 
 def main() -> None:
@@ -104,7 +158,8 @@ def main() -> None:
     args = parser.parse_args()
     result = run(args.fixture_dir, args.output)
     print(json.dumps({"fixture_version": result["fixture_version"], "cases": len(CASES),
-                      "method_runs": len(result["results"]), "report_sha256": result["report_sha256"]}))
+                      "method_runs": len(result["results"]), "report_sha256": result["report_sha256"],
+                      "metrics": result["metrics"]}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

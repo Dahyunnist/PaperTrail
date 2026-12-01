@@ -21,8 +21,21 @@ def test_frozen_synthetic_fixture_has_full_evidence_coverage(tmp_path):
     assert len(rows) == 9
     assert {row["method"] for row in rows} == {"bm25", "dense", "rrf"}
     assert all(row["complete_evidence_set"] and not row["missing_evidence"] for row in rows)
+    assert all(row["gold_document_ids"] for row in rows)
     assert all(all(hit["rank"] > 0 and isinstance(hit["score"], float) for hit in row["hit_evidence"])
                for row in rows)
+    assert result["metrics"]["fixture_only"] is True
+    assert result["metrics"]["gold_document_ids_sha256"] == (
+        "2ff820a614b272d176445983417d7fbd074d552cdc1c83d09f656ddcfc9b3d04")
+    for metrics in result["metrics"]["metrics"].values():
+        assert 0 <= metrics["recall@5"] <= metrics["recall@10"] <= 1
+        assert 0 <= metrics["answerable_retrieval_accuracy@5"] <= 1
+        assert metrics["retrieval_latency_ms_p50"] > 0
+        assert metrics["retrieval_latency_ms_p95"] >= metrics["retrieval_latency_ms_p50"]
+        assert metrics["token_usage"] is None
+    assert result["metrics"]["blocked_arms"]["bge_rrf"].startswith("blocked:")
+    assert result["metrics"]["blocked_arms"]["bge_rrf_rerank"].startswith("blocked:")
+    assert result["metrics"]["blocked_arms"]["verified_abstention"].startswith("blocked:")
     assert rows == repeated_rows
     assert result["report_sha256"] == repeated["report_sha256"]
 
@@ -31,6 +44,20 @@ def test_frozen_query_set_hash_and_decomposition_trigger():
     assert evaluate.FROZEN_SHA256 == "003e7b11fc8ce3309cc12df140ce408b8f3f42ba58d52a4e093d0832c70a6269"
     from papertrail.qa import _requires_decomposition
     assert _requires_decomposition(evaluate.CASES[2]["query"])
+
+
+def test_scorer_does_not_count_other_query_gold_as_recall():
+    records = [{"case_id": "SYN-01", "method": "bm25",
+                "gold_document_ids": ["synthetic-0"],
+                "gold_evidence": ["amber calibration protocol"],
+                "hit_evidence": [
+                    {"evidence": "amber calibration protocol", "rank": 1},
+                    {"evidence": "cobalt retention was 73 percent", "rank": 2}]}]
+    latency = [{"case_id": "SYN-01", "method": "bm25", "elapsed_ms": 1.0}]
+
+    scored = evaluate.score_results(records, latency)["metrics"]["bm25"]
+
+    assert scored["recall@5"] == scored["recall@10"] == 1.0
 
 
 def test_fixture_runner_has_no_network_capability():

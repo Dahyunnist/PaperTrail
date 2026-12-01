@@ -58,4 +58,6 @@ P9 历史报告显示本机 CrossEncoder 权重缺失；本次运行环境也没
 
 ## 固定合成检索基线复跑（2026-12-01）
 
-运行 `tests/test_pt2_synthetic_retrieval.py::test_frozen_synthetic_fixture_has_full_evidence_coverage`：**1 passed**。固定样本为 3 篇脚本生成的合成文献、3 个查询、BM25/dense/RRF 共 9 个运行；每个结果均完整覆盖预设 evidence set，重复输出哈希一致。冻结题集 SHA-256：`003e7b11fc8ce3309cc12df140ce408b8f3f42ba58d52a4e093d0832c70a6269`。此测试只验 top-20 完整覆盖与确定性，不产出 Recall@5/10 或延迟统计；token 不适用。BGE、rerank、核验/拒答臂未运行，因本轮禁止模型调用，不能伪称四臂完成。该合成结果不代表真实文献质量；PT-1 双标仍 blocked。测试新建合成 PDF/索引仅存于 `.tmp/pt2-ablation-3d7c58a799244d6aabff13f08f2df8b2/`，保留未删；未读私人 PDF、gold 或现有索引，未调用模型。
+在原 3 篇/3 查询合成固定样本上新增确定性 scorer，并跑 `tests/test_pt2_synthetic_retrieval.py` 两项：**2 passed**。查询 hash `003e7b11fc8ce3309cc12df140ce408b8f3f42ba58d52a4e093d0832c70a6269`；合成 gold document IDs 为 `synthetic-0`、`synthetic-1`，映射 hash `2ff820a614b272d176445983417d7fbd074d552cdc1c83d09f656ddcfc9b3d04`。Scorer 仅将每题对应 gold passage 计入 Recall；先发现跨题非目标 passage 令 Recall 达 1.5，回归修复后结果均在 [0,1]。
+
+BM25、dense、RRF 各 3 题：Recall@5/10 均 1.000；answerable retrieval accuracy@5/10 均 1.000；完整 evidence coverage@5/10 均 1.000。单次检索延迟 P50/P95（ms）：BM25 1.853/2.2086、dense 3.6983/4.0932、RRF 5.0801/5.3066。Token 为 N/A。指标仅是此合成固定集，不代表真实文献；BGE、rerank、核验/拒答和端到端生成 arms blocked，未调用模型。JSONL report SHA-256：`f3c150734e253197f602c42967ae4ae659d24427db2f2134fd400140dacd74ff`。新建合成数据保留在 `.tmp/pt2-metrics-test-f78c57c2589b4dabbaa27fc610c8db12/`、`.tmp/pt2-metrics-run-5f8852fb815e48ee8ca7bbec4b880bee/`；本轮测试新建的合成 PDF/索引保留在 `.tmp/pt2-metrics-verify-a50cdac9fc40476d95eed74f78d7504e/`。未读私人 PDF、真实 gold 或现有索引。PT-1 双标仍 blocked。
