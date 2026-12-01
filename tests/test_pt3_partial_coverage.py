@@ -65,7 +65,7 @@ def test_answer_claim_without_evidence_id_is_rejected_after_synthetic_repair(mon
     assert len(calls) == 2
 
 
-@pytest.mark.parametrize("evidence_ids", [[], [True], [-1], [1], ["0"]])
+@pytest.mark.parametrize("evidence_ids", [None, "0", 0, [], [True], [-1], [1], ["0"]])
 def test_claim_evidence_gate_rejects_empty_or_invalid_evidence_ids(evidence_ids):
     evidence = [{"paper_id": "paper-a", "version_id": "version-a", "chunk_id": "passage-a",
                  "sha256": "a" * 64, "pdf_page": 1, "quote": "Synthetic passage."}]

@@ -135,7 +135,7 @@ PT-2 的 provenance 门禁可将缺来源/版本/passage ID 的子问题槽标�
 
 ## Claim 引用 ID 空集拒绝（2026-12-01）
 
-复核已接受 claim 的最终门禁发现 `all(...)` 对空 `evidence_ids` 为真，不能独立保证每条 claim 有引用。现在要求 claim 文本非空、引用 ID 为非空列表、每个 ID 为范围内严格整数，且每个来源引用字段完整。纯内存参数化回归覆盖空列表、布尔值、负数、越界及字符串 ID；`tests/test_pt3_partial_coverage.py tests/test_pt2_qa_slots.py`：**16 passed**。未读 PDF、gold 或索引，未调用模型。真实语义支持验收仍 blocked。
+复核已接受 claim 的最终门禁发现 `all(...)` 对空 `evidence_ids` 为真，不能独立保证每条 claim 有引用。现在要求 claim 文本非空、引用 ID 为非空列表、每个 ID 为范围内严格整数，且每个来源引用字段完整。纯内存参数化回归覆盖 null、标量、空列表、布尔值、负数、越界及字符串 ID；`tests/test_pt3_partial_coverage.py tests/test_pt2_qa_slots.py`：**19 passed**。未读 PDF、gold 或索引，未调用模型。真实语义支持验收仍 blocked。
 
 ## Readiness gate 畸形题目 ID 失败关闭（2026-11-30）
 
