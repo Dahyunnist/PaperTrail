@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "artifact_type": "p14_synthetic_retrieval_context_diagnostic",
+  "status": "completed",
+  "synthetic_only": true,
+  "answer_correctness_evaluated": false,
+  "model_calls": 0,
+  "manifest_sha256": "4d1174cb6b90243d52415838dbdbe62913aaab5d47cdf903d63e2d956633a62d",
+  "question_sha256": "665245b915ef0ac002e110845838d1e63a806f006c0ffca862f4c107ed9994b2",
+  "corpus_pdf_sha256": {
+    "study-a.pdf": "e42e12f717811c078897c1a87656125b5e7aeb8cc69b66760f506fe4a48ce970",
+    "study-b.pdf": "fb268200d2c0289e927f60eb3c01c3213813c5580eaa43df3c0e9938478085b9",
+    "study-c.pdf": "74e8389c54facc8d1da8d0e51e1e23982e55f2a27bd3135037ba545f8492b7ac",
+    "study-d.pdf": "79b754fe8b941600908dcbb96e65ad2818ce09504c977292533f7ab70e0c8404"
+  },
+  "index": {
+    "selected": 4,
+    "added": 4,
+    "sections": 4,
+    "chunks": 23
+  },
+  "question_count": 2,
+  "retrieval_modes": [
+    "bm25",
+    "bm25_expanded"
+  ],
+  "cases": [
+    {
+      "case_id": "P14-01",
+      "mode": "bm25",
+      "target_file": "study-b.pdf",
+      "target_sha256": "fb268200d2c0289e927f60eb3c01c3213813c5580eaa43df3c0e9938478085b9",
+      "top_k": 5,
+      "target_rank": 1,
+      "target_page_numbers": [
+        1
+      ],
+      "target_context_sha256": [
+        "10eafb8c284a38674b960da570531ca0e03d50df8f138ac1837a86fbb254c2b1",
+        "2bee7f7ff6552babbfdf9759be2aeb5f82c39b1595934d8a1655934d15585da4",
+        "5ba20a90003ad0c51310d4867ddeec735bafd3befe5b8c327af042dbf108574f",
+        "7d6c3b2a15a444545ed8e26399081641bbe4f05b27bbda08d4fcea517a5b6904"
+      ],
+      "required_context_terms": [
+        "80",
+        "2.5",
+        "6.25"
+      ],
+      "found_context_terms": [
+        "80",
+        "2.5",
+        "6.25"
+      ],
+      "context_complete": true,
+      "hit_count": 5,
+      "latency_ms": 4.055,
+      "answer_correctness_evaluated": false
+    },
+    {
+      "case_id": "P14-01",
+      "mode": "bm25_expanded",
+      "target_file": "study-b.pdf",
+      "target_sha256": "fb268200d2c0289e927f60eb3c01c3213813c5580eaa43df3c0e9938478085b9",
+      "top_k": 5,
+      "target_rank": 1,
+      "target_page_numbers": [
+        1
+      ],
+      "target_context_sha256": [
+        "10eafb8c284a38674b960da570531ca0e03d50df8f138ac1837a86fbb254c2b1",
+        "2bee7f7ff6552babbfdf9759be2aeb5f82c39b1595934d8a1655934d15585da4",
+        "5ba20a90003ad0c51310d4867ddeec735bafd3befe5b8c327af042dbf108574f",
+        "7d6c3b2a15a444545ed8e26399081641bbe4f05b27bbda08d4fcea517a5b6904"
+      ],
+      "required_context_terms": [
+        "80",
+        "2.5",
+        "6.25"
+      ],
+      "found_context_terms": [
+        "80",
+        "2.5",
+        "6.25"
+      ],
+      "context_complete": true,
+      "hit_count": 5,
+      "latency_ms": 3.288,
+      "answer_correctness_evaluated": false
+    },
+    {
+      "case_id": "P14-07",
+      "mode": "bm25",
+      "target_file": "study-a.pdf",
+      "target_sha256": "e42e12f717811c078897c1a87656125b5e7aeb8cc69b66760f506fe4a48ce970",
+      "top_k": 5,
+      "target_rank": 1,
+      "target_page_numbers": [
+        1
+      ],
+      "target_context_sha256": [
+        "14c710fd69caebb3193e6f038a290ecb31b32bc57021683e1425cec4807a36fc",
+        "78b63f8ce4ee3e8faebb33af9cd14be0ae0afa5b4647945a2bcdb680ef2675ab",
+        "bb71c5ab0635b25896804d1c06fd5869505874fcd4de2b83f72580d626883372"
+      ],
+      "required_context_terms": [
+        "urban",
+        "rural",
+        "median"
+      ],
+      "found_context_terms": [
+        "urban",
+        "rural",
+        "median"
+      ],
+      "context_complete": true,
+      "hit_count": 5,
+      "latency_ms": 1.944,
+      "answer_correctness_evaluated": false
+    },
+    {
+      "case_id": "P14-07",
+      "mode": "bm25_expanded",
+      "target_file": "study-a.pdf",
+      "target_sha256": "e42e12f717811c078897c1a87656125b5e7aeb8cc69b66760f506fe4a48ce970",
+      "top_k": 5,
+      "target_rank": 1,
+      "target_page_numbers": [
+        1
+      ],
+      "target_context_sha256": [
+        "14c710fd69caebb3193e6f038a290ecb31b32bc57021683e1425cec4807a36fc",
+        "78b63f8ce4ee3e8faebb33af9cd14be0ae0afa5b4647945a2bcdb680ef2675ab",
+        "bb71c5ab0635b25896804d1c06fd5869505874fcd4de2b83f72580d626883372"
+      ],
+      "required_context_terms": [
+        "urban",
+        "rural",
+        "median"
+      ],
+      "found_context_terms": [
+        "urban",
+        "rural",
+        "median"
+      ],
+      "context_complete": true,
+      "hit_count": 5,
+      "latency_ms": 3.139,
+      "answer_correctness_evaluated": false
+    }
+  ],
+  "sample_boundary": "两道 P14 合成检索诊断题；四份一页合成 PDF；只记录目标文档排名、页号、上下文哈希和本机耗时。检索命中不等于引用充分或答案正确。"
+}

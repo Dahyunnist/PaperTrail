@@ -1,0 +1,2 @@
+{"case_id":"P14-01","question":"Using Study B's sample sizes and failure rates, estimate the number of failed shipments for each container and overall.","target_file":"study-b.pdf","target_sha256":"fb268200d2c0289e927f60eb3c01c3213813c5580eaa43df3c0e9938478085b9"}
+{"case_id":"P14-07","question":"Do the urban and rural delivery counts reconcile with Study A's total, and how far apart are their medians?","target_file":"study-a.pdf","target_sha256":"e42e12f717811c078897c1a87656125b5e7aeb8cc69b66760f506fe4a48ce970"}
