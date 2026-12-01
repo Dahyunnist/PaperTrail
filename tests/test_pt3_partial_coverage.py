@@ -63,3 +63,20 @@ def test_answer_claim_without_evidence_id_is_rejected_after_synthetic_repair(mon
                              ["Synthetic question A?", "Synthetic question B?"])
 
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("evidence_ids", [[], [True], [-1], [1], ["0"]])
+def test_claim_evidence_gate_rejects_empty_or_invalid_evidence_ids(evidence_ids):
+    evidence = [{"paper_id": "paper-a", "version_id": "version-a", "chunk_id": "passage-a",
+                 "sha256": "a" * 64, "pdf_page": 1, "quote": "Synthetic passage."}]
+    claim = {"text": "Synthetic claim.", "evidence_ids": evidence_ids}
+
+    assert not qa._claim_has_complete_evidence(claim, evidence)
+
+
+def test_claim_evidence_gate_accepts_claim_with_complete_reference():
+    evidence = [{"paper_id": "paper-a", "version_id": "version-a", "chunk_id": "passage-a",
+                 "sha256": "a" * 64, "pdf_page": 1, "quote": "Synthetic passage."}]
+    claim = {"text": "Synthetic claim.", "evidence_ids": [0]}
+
+    assert qa._claim_has_complete_evidence(claim, evidence)
