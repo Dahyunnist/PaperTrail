@@ -65,3 +65,7 @@ BM25、dense、RRF 各 3 题：Recall@5/10 均 1.000；answerable retrieval accu
 ### 第四检索臂：BM25 扩展（2026-12-01）
 
 加入 `bm25_expanded`。实现使用固定停用词过滤及 AND/OR BM25 融合，不调用模型。沿用相同 3 题、合成 gold 映射与 scorer；全套定向测试 **5 passed**。完整评估运行两次，每次 12 行、每臂逐题 3 行，冻结查询 SHA-256 与 gold 映射 hash 未变，JSONL 报告 hash 两次均为 `4397232fabe7f77f802389b20c74099cbef00526eced23c21715ce0ec8c8c0b6`，逐行 payload 一致。四臂 Recall@5/10、answerable retrieval accuracy@5/10、complete evidence coverage@5/10 均为 1.000；BM25-expanded 检索延迟 P50/P95 为 3.0266/3.1206 ms（单次运行，仅供该环境观察，非稳定性能结论）；token N/A。该集是 3 题合成开发集，不能用于调参后宣称盲测或真实文献效果。BGE、rerank、生成/拒答臂仍 blocked；PT-1 双标仍暂停。
+
+### 拒答边界离线核验（2026-12-01）
+
+冻结 3 题均为可答题，故不把拒答准确率混入检索四臂分数。审计现有纯夹具测试：无证据时系统应输出 `abstained/refused`；预算门禁属于 `budget_blocked`，不能计为正确拒答；有证据却空拒答须拒绝。执行 `tests/test_s3.py::test_unanswerable_no_evidence_is_a_refusal_not_budget_block`、`tests/test_s3.py::test_answerable_question_with_wrong_empty_refusal_is_rejected` 与 `tests/test_evaluate_qa.py`：**14 passed**。这些既有测试用本地测试夹具/桩，不运行模型，不覆盖真实语料拒答准确率。未发现缺口，因此未重复新增相同测试。
