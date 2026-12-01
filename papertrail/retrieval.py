@@ -47,7 +47,7 @@ def _expanded_bm25_search(database: Path, query: str, limit: int,
                                                "retrieval_signals": []})
             item["rank_score"] += weight / (60 + rank)
             item["retrieval_signals"].append(signal)
-    return sorted(combined.values(), key=lambda item: item["rank_score"], reverse=True)[:limit]
+    return sorted(combined.values(), key=lambda item: (-item["rank_score"], item["chunk_id"]))[:limit]
 
 
 def _vector_dependencies():
@@ -195,7 +195,7 @@ def hybrid_search(database: Path, query: str, limit: int = 5,
                                                            "retrieval_signals": []})
             item["rank_score"] += weight / (rrf_k + rank)
             item["retrieval_signals"].append("bm25" if ranked is lexical else "latent_vector")
-    ordered = sorted(combined.values(), key=lambda item: item["rank_score"], reverse=True)
+    ordered = sorted(combined.values(), key=lambda item: (-item["rank_score"], item["chunk_id"]))
     return ordered[:limit]
 
 

@@ -60,6 +60,58 @@ def test_scorer_does_not_count_other_query_gold_as_recall():
     assert scored["recall@5"] == scored["recall@10"] == 1.0
 
 
+def test_expanded_bm25_ties_ignore_source_order(monkeypatch, tmp_path):
+    from papertrail import retrieval
+
+    def ranked(a_rank, z_rank, prefix):
+        rows = []
+        for rank in range(1, 36):
+            chunk_id = f"{prefix}-{rank}"
+            if rank == a_rank:
+                chunk_id = "chunk-a"
+            elif rank == z_rank:
+                chunk_id = "chunk-z"
+            rows.append({"chunk_id": chunk_id})
+        return rows
+
+    scenarios = (
+        (ranked(3, 10, "exact-1"), ranked(30, 10, "expanded-1")),
+        (ranked(10, 3, "exact-2"), ranked(10, 30, "expanded-2")),
+    )
+    outputs = []
+    for exact, expanded in scenarios:
+        monkeypatch.setattr(retrieval, "bm25_search", lambda *_args, rows=exact, **_kwargs: rows)
+        monkeypatch.setattr(retrieval, "bm25_or_search", lambda *_args, rows=expanded, **_kwargs: rows)
+        rows = retrieval._expanded_bm25_search(tmp_path / "synthetic.sqlite3", "amber protocol", 40, None)
+        target_order = [row["chunk_id"] for row in rows if row["chunk_id"] in {"chunk-a", "chunk-z"}]
+        outputs.append(target_order)
+
+    assert outputs == [["chunk-a", "chunk-z"], ["chunk-a", "chunk-z"]]
+
+
+def test_rrf_ties_ignore_source_order(monkeypatch, tmp_path):
+    from papertrail import retrieval
+
+    first = [{"chunk_id": chunk_id} for chunk_id in ("chunk-z", "chunk-a")]
+    second = [{"chunk_id": chunk_id} for chunk_id in ("chunk-a", "chunk-z")]
+    monkeypatch.setattr(retrieval, "bm25_search", lambda *_args, **_kwargs: first)
+    monkeypatch.setattr(retrieval, "vector_search", lambda *_args, **_kwargs: second)
+
+    forward = retrieval.hybrid_search(
+        tmp_path / "synthetic.sqlite3", "query", limit=2,
+        bm25_weight=1.0, vector_weight=1.0,
+    )
+    first.reverse()
+    second.reverse()
+    reverse = retrieval.hybrid_search(
+        tmp_path / "synthetic.sqlite3", "query", limit=2,
+        bm25_weight=1.0, vector_weight=1.0,
+    )
+
+    assert [row["chunk_id"] for row in forward] == ["chunk-a", "chunk-z"]
+    assert [row["chunk_id"] for row in reverse] == ["chunk-a", "chunk-z"]
+
+
 def test_fixture_runner_has_no_network_capability():
     tree = ast.parse((ROOT / "scripts/evaluate_pt2_synthetic.py").read_text(encoding="utf-8"))
     forbidden = {"requests", "httpx", "urllib", "socket", "aiohttp", "websocket"}

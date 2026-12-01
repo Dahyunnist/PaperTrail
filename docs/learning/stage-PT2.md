@@ -69,3 +69,7 @@ BM25、dense、RRF 各 3 题：Recall@5/10 均 1.000；answerable retrieval accu
 ### 拒答边界离线核验（2026-12-01）
 
 冻结 3 题均为可答题，故不把拒答准确率混入检索四臂分数。审计现有纯夹具测试：无证据时系统应输出 `abstained/refused`；预算门禁属于 `budget_blocked`，不能计为正确拒答；有证据却空拒答须拒绝。执行 `tests/test_s3.py::test_unanswerable_no_evidence_is_a_refusal_not_budget_block`、`tests/test_s3.py::test_answerable_question_with_wrong_empty_refusal_is_rejected` 与 `tests/test_evaluate_qa.py`：**14 passed**。这些既有测试用本地测试夹具/桩，不运行模型，不覆盖真实语料拒答准确率。未发现缺口，因此未重复新增相同测试。
+
+### 合成排序坏例闭环（2026-12-01）
+
+扩展 BM25 与 RRF 曾以“同分时保留合并字典插入顺序”排序，结果会随检索来源的输入顺序变化。新增两个纯内存夹具：扩展 BM25 构造两组不同 rank 组合、总分相同的 chunk；RRF 用相同权重构造交叉 rank 同分。修复后均以分数降序、`chunk_id` 升序打破同分。执行 `tests/test_pt2_synthetic_retrieval.py`：**7 passed**。本地合成输入只验证并列排序确定性，不是 P14 文献坏例，也不证明检索质量提升；未读 PDF、gold 或索引，未调用模型。
