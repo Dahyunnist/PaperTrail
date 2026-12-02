@@ -10,6 +10,8 @@ S0–S5 已完成。最终产品体验与证据边界见 [产品契约](docs/pro
 
 2026-12 增补 P14-01/P14-07 检索侧回归：从 P14 manifest 哈希绑定的四份一页合成 PDF 建隔离索引；BM25 与扩展 BM25 均在 top-5 找到目标文档，所需上下文词项齐全。报告只保存排名、页码、上下文哈希和耗时；这不验证证据引文是否完整，也不代表答案正确。运行 `python scripts/evaluate_p14_retrieval_context.py`；模型调用为 0。结果见 [P14 检索上下文报告](reports/p14-retrieval-context-2026-12-01.json)。
 
+2026-12-02 对冻结 P14 全部 12 题运行 BM25/扩展 BM25 Recall@5/10。预期引文 Recall 分别为 84.21%/89.47%，top-10 完整证据覆盖 7/9 个可回答题；P14-02 隔离检索引文齐全但旧 QA false abstention 仍未修复。P14-07 原题仍缺一条引文；同题人工查询改写诊断候选取回 3/3，未改产品检索逻辑。该报告只测检索，不测答案或拒答正确性。模型调用为 0。详见 [P14 全集检索复核](docs/learning/p14-full-retrieval-context-2026-12-02.md) 与[逐题报告](reports/p14-full-retrieval-context-2026-12-02.json)。
+
 公开许可组目前有 30 篇论文、50 道题，达到 PT1 设定的规模下限；这个总数包含开发诊断组，不能当作独立测试样本数。PT5、PT7、PT8、PT10、PT11、PT13 与 PT14 是开发诊断组；PT6 首轮 holdout 已暴露。PT9 与 PT12 共 6 篇论文、12 道题，完成一次非盲合并测试；测试后未调参。k=10 时 BM25、向量与混合检索分别命中 7/10、7/10、7/10 道可回答题的至少一个目标页；混合检索完整页覆盖为 7/10。两道跨论文题均未完整覆盖目标页。QA 摘录路径覆盖 5/11 个黄金页，逐字匹配 0/13 条黄金引文；未调用生成模型。这些数值只描述固定的 6 篇论文、12 道题小样本，不支持跨领域泛化或生产质量结论。详见[最终 holdout 评测](docs/learning/final-public-holdout-evaluation-20261023.md)。PT6 结果未用于调参，PT9/PT12 结果也未用于后续调参。PT1 另有 1 篇本地开发论文和 8 道题。公开组来源、许可、页级证据及各开发诊断见 [PT5](docs/learning/stage-PT5.md)、[PT6](docs/learning/stage-PT6.md)、[PT7](docs/learning/stage-PT7.md)、[PT8](docs/learning/stage-PT8.md)、[PT9](docs/learning/stage-PT9.md)、[PT10](docs/learning/stage-PT10.md)、[PT11](docs/learning/stage-PT11.md)、[PT12](docs/learning/stage-PT12.md)、[PT13](docs/learning/stage-PT13.md)与 [PT14](docs/learning/stage-PT14.md)。私有来源仍保存在忽略目录 `.local/`，不会提交或上传。
 
 PT3 合成验收集已冻结，含 2 篇人工构造 PDF 和 6 道新题。冻结清单在 `evals/pt3-synthetic-manifest-20261023.json`；生成器会拒绝覆盖现有冻结文件。模型评测脚本仅索引这两份合成 PDF，并将请求费用写入去重后的本地总账。结果和逐题复核见 [PT3 记录](docs/learning/stage-PT3.md)，演示步骤见 [五分钟演示](docs/demo-5-minutes.md)。
