@@ -152,24 +152,40 @@ def run_preflight(root: Path, manifest_path: Path, gold_path: Path, ledger_path:
                               "model_calls": 0, "external_provider_requests": 0,
                               "cap_usd": cap, "full_run_peak_reserve_usd": reserve,
                               "frozen_inputs": inputs}
+    block_reasons = []
     if reserve > cap:
-        result["block_reason"] = "full_run_peak_reserve_exceeds_project_cap"
-        return result
+        block_reasons.append("full_run_peak_reserve_exceeds_project_cap")
     try:
-        ledger = preflight_ledger(ledger_path, cap, reserve)
+        ledger_data = json.loads(ledger_path.read_text(encoding="utf-8"))
+        result["ledger_status"] = ledger_data.get("status", "unknown")
+        result["ledger_model_calls_allowed"] = ledger_data.get("model_calls_allowed") is True
+        result["ledger_block_reasons"] = ledger_data.get("block_reasons", [])
+        if ledger_data.get("schema_version") != 2 or ledger_data.get("model_calls_allowed") is not True:
+            block_reasons.append("local_usage_ledger_blocks_calls")
+        elif reserve <= cap:
+            result.update(preflight_ledger(ledger_path, cap, reserve))
     except RuntimeError as exc:
-        result["block_reason"] = str(exc)
+        block_reasons.append(str(exc))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        result["ledger_status"] = "unavailable_or_invalid"
+        result["ledger_model_calls_allowed"] = False
+        result["ledger_block_reasons"] = []
+        block_reasons.append("local_usage_ledger_unavailable_or_invalid")
+    if reserve <= cap and not block_reasons and "ledger_status" in result:
+        if result["ledger_status"] == "unknown":
+            block_reasons.append("local_usage_ledger_status_unknown")
+    if block_reasons:
+        result["block_reasons"] = block_reasons
         return result
-    result.update(ledger)
     try:
         available = float(balance_reader())
     except Exception as exc:
-        result["block_reason"] = f"provider_balance_unavailable:{type(exc).__name__}"
+        result["block_reasons"] = [f"provider_balance_unavailable:{type(exc).__name__}"]
         return result
     result["external_provider_requests"] = 1
     result["provider_available_usd"] = available
     if available < reserve:
-        result["block_reason"] = "provider_balance_below_full_run_reserve"
+        result["block_reasons"] = ["provider_balance_below_full_run_reserve"]
         return result
     result["status"] = "preflight_passed_no_inference_run"
     return result

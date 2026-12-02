@@ -78,10 +78,18 @@ def test_full_four_arm_peak_reserve_uses_all_per_turn_calls():
 
 def test_over_cap_run_does_not_read_provider_balance(tmp_path, monkeypatch):
     root, manifest, gold = _frozen_fixture(tmp_path, monkeypatch)
+    ledger = tmp_path / "ledger.json"
+    ledger.write_text(json.dumps({"schema_version": 2, "status": "blocked",
+                                  "model_calls_allowed": False,
+                                  "block_reasons": ["unattributed_master_snapshot_requests"]}),
+                      encoding="utf-8")
     calls = []
-    result = run_preflight(root, manifest, gold, tmp_path / "ledger.json",
+    result = run_preflight(root, manifest, gold, ledger,
                            lambda: calls.append("balance") or 99.0)
-    assert result["block_reason"] == "full_run_peak_reserve_exceeds_project_cap"
+    assert result["block_reasons"] == [
+        "full_run_peak_reserve_exceeds_project_cap", "local_usage_ledger_blocks_calls"
+    ]
+    assert result["ledger_block_reasons"] == ["unattributed_master_snapshot_requests"]
     assert result["model_calls"] == 0
     assert result["external_provider_requests"] == 0
     assert calls == []
