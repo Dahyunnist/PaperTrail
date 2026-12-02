@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import statistics
+import time
 
 import fitz
 import yaml
@@ -49,17 +51,25 @@ def test_synthetic_four_arm_retrieval_rerank_reflect_contract(tmp_path):
     arms = ("retrieval_only", "hybrid", "fake_rerank", "fake_reflect_citation_check")
     aggregate = {"synthetic_only": True, "external_model_calls": 0,
                  "arms": {arm: {"cases": 0, "target_retrieved": 0,
-                                "verified_citations": 0, "refusals": 0} for arm in arms}}
+                 "verified_citations": 0, "refusals": 0, "recall_at_5": 0.0,
+                 "recall_at_10": 0.0, "latencies_ms": []} for arm in arms}}
     for case in cases:
         for arm in arms:
             mode = "hybrid" if arm == "hybrid" else "bm25"
-            hits = retrieve(database, case["query"], 5, "original_pdf", mode)
+            started = time.perf_counter()
+            hits = retrieve(database, case["query"], 10, "original_pdf", mode)
+            elapsed_ms = (time.perf_counter() - started) * 1000
             if arm == "fake_rerank":
                 hits = sorted(hits, key=lambda row: row["sha256"] != source_hashes.get(case["target"]))
             target = [row for row in hits if row["sha256"] == source_hashes.get(case["target"])]
             slot = aggregate["arms"][arm]
+            slot["latencies_ms"].append(elapsed_ms)
             slot["cases"] += 1
             slot["target_retrieved"] += bool(target)
+            for k in (5, 10):
+                slot[f"recall_at_{k}"] += int(any(
+                    row["sha256"] == source_hashes.get(case["target"])
+                    for row in hits[:k]))
             if case["quote"] and target:
                 quote = next((line for line in case["quote"].splitlines() if line), "")
                 checked = _validate_quote(target[0]["path"], target[0]["sha256"],
@@ -69,7 +79,12 @@ def test_synthetic_four_arm_retrieval_rerank_reflect_contract(tmp_path):
                 slot["refusals"] += not target
     assert aggregate["synthetic_only"] is True
     assert aggregate["external_model_calls"] == 0
-    assert all(row["cases"] == 2 for row in aggregate["arms"].values())
+    for row in aggregate["arms"].values():
+        assert row["cases"] == 2
+        row["recall_at_5"] /= row["cases"]
+        row["recall_at_10"] /= row["cases"]
+        row["latency_mean_ms"] = statistics.mean(row.pop("latencies_ms"))
+        assert row["latency_mean_ms"] > 0
     assert all(row["target_retrieved"] == 1 and row["verified_citations"] == 1
                and row["refusals"] == 1 for row in aggregate["arms"].values())
 

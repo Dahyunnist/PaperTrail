@@ -26,6 +26,8 @@ PT4 补齐配置来源版本对账、过期索引清理和证据覆盖显示；�
 
 PT-4 的合成一键演示和离线回归命令见 [PT-4 离线复现与演示](docs/learning/pt4-offline-demo-20261115.md)。它只验证索引生命周期、ACL、引用页和导出边界，不代表 PT-1–PT-3 验收。
 
+PT-3 两题 synthetic-only 四臂复现命令：`.\.venv\Scripts\python.exe scripts\reproduce_pt_synthetic_ablation.py --output reports\pt-synthetic-four-arm-2026-12-02.json`。报告记录 Recall@5/10、引用核验/正确弃答计数与实测延迟；不是答案准确率或真实模型质量，详见 [PT-3 阶段记录](docs/learning/stage-PT3.md)。
+
 ## 源资料
 
 默认只读扫描 `configs/sources.example.yaml` 指定的目录。扫描只计算哈希与 PDF 页级文本统计，不复制或改写源文件。请先检查并按本机路径调整配置，再运行：

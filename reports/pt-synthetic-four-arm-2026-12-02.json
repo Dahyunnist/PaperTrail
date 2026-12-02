@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "suite_id": "pt-synthetic-four-arm-contract-v1",
+  "manifest_sha256": "410ff27c95feeb16d0e7d9a196624c821d99b0b73fdad4b78344a19fc0a62817",
+  "question_count": 2,
+  "synthetic_only": true,
+  "external_model_calls": 0,
+  "answer_accuracy": null,
+  "sample_boundary": "Two synthetic contract questions only; no generalization claim.",
+  "arms": {
+    "retrieval_only": {
+      "sample_count": 2,
+      "verified_citations": 1,
+      "correct_abstentions": 1,
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "mean_latency_ms": 2.3729
+    },
+    "hybrid": {
+      "sample_count": 2,
+      "verified_citations": 1,
+      "correct_abstentions": 1,
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "mean_latency_ms": 554.5913
+    },
+    "deterministic_rerank": {
+      "sample_count": 2,
+      "verified_citations": 1,
+      "correct_abstentions": 1,
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "mean_latency_ms": 2.2121
+    },
+    "citation_check": {
+      "sample_count": 2,
+      "verified_citations": 1,
+      "correct_abstentions": 1,
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "mean_latency_ms": 2.1573
+    }
+  }
+}

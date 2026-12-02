@@ -144,6 +144,8 @@ PT-2 的 provenance 门禁可将缺来源/版本/passage ID 的子问题槽标�
 
 新增 `tests/test_pt_synthetic_ablation_flow.py`，临时生成两份小型 PDF 并建立隔离 SQLite 索引。两题答案由合成原文机械确定：Alpha 有可验证引用；Gamma 无证据，应拒答。四臂为真实 BM25 检索、hybrid 检索、确定性 fake rerank、确定性 fake Reflect/citation-check；模型边界完全未调用。两项测试通过，验证四臂均检出 Alpha 并验证 SHA/页码/原文引文，且对 Gamma 拒答；摘要显式标记 `synthetic_only`、`external_model_calls=0`，不含答案正确率，不可与 50 题报告混淆。此为合同回归，不代表真实模型 rerank、Reflect 或生成质量。
 
+新增独立复现器 `scripts/reproduce_pt_synthetic_ablation.py`。运行 `.\.venv\Scripts\python.exe scripts\reproduce_pt_synthetic_ablation.py --output reports\pt-synthetic-four-arm-2026-12-02.json` 会在系统临时目录生成 PDF 与索引，只写新 JSON 报告并拒绝覆盖。报告固定两题输入 manifest SHA，按四臂给出 Recall@5/10、可验证引用数、无证据正确弃答数和实测平均检索延迟；`answer_accuracy=null`、`synthetic_only=true`、`external_model_calls=0`。测试 `tests/test_pt_synthetic_ablation_flow.py tests/test_pt_synthetic_ablation_runner.py`：**3 passed**；报告 schema 与覆盖保护另有 runner 测试。两题仅验证实现合同，不能外推真实文献或 50 题质量。未调用模型、未读私人 PDF 或 gold。
+
 # P14-like 合成坏例引用闭环（2026-12-02）
 
 P14 原报告没有逐题答案轨迹，不能据此复现真实 P14 bad-case。本回归改用测试内生成的单份 synthetic-only PDF，注入两种故障：错页指针、伪造短引文。修正来源记录后，同一 SHA/page/quote 校验通过；篡改 SHA 仍失败。`tests/test_pt3_citation_failure_paths.py::test_synthetic_badcase_wrong_page_and_fabricated_quote_recover_after_correction` 验证此合同。该测试只证明引用 provenance gate，不评估检索召回、语义支持、回答正确性或拒答质量；不代表真实 P14 两题已修复。可复现命令：`python -m pytest tests/test_pt3_citation_failure_paths.py::test_synthetic_badcase_wrong_page_and_fabricated_quote_recover_after_correction -q`。模型调用为 0。真实论文逐 claim 验收仍需 PT-1 双人标注；LLM rerank、生成与 Reflect 仍需新预算及授权核验。
