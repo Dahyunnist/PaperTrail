@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import argparse
+import hashlib
 import re
+import subprocess
 import sys
 import uuid
 from pathlib import Path
@@ -185,8 +188,8 @@ def _phrase_candidate_trace(question: str, rows: list[dict[str, Any]],
     return trace
 
 
-def _run_question(group: str, item: dict[str, Any]) -> dict[str, Any]:
-    database = ROOT / ".local" / f"{group}-development.sqlite3"
+def _run_question(group: str, item: dict[str, Any], database_root: Path) -> dict[str, Any]:
+    database = database_root / f"{group}-development.sqlite3"
     candidates: dict[str, Any] = {}
     for mode in ("bm25", "bm25_expanded"):
         for limit in LIMITS:
@@ -236,7 +239,32 @@ def _run_question(group: str, item: dict[str, Any]) -> dict[str, Any]:
             "phrase_selection_trace_at_expanded80": phrase_trace}
 
 
+def _summary_only_report(report: dict[str, Any]) -> dict[str, Any]:
+    """Keep aggregate metrics while excluding question and evidence-level gold."""
+    return {key: value for key, value in report.items() if key != "groups"}
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Run no-model public development retrieval ablations.")
+    parser.add_argument("--output", type=Path,
+                        default=Path("evals/pt7-pt8-pt10-pt11-retrieval-ablation-20261023.json"))
+    parser.add_argument("--summary-only", action="store_true",
+                        help="Exclude per-question rows, quotes, and evidence from output.")
+    parser.add_argument("--database-dir", type=Path, default=ROOT / ".local",
+                        help="Directory with the four public development SQLite indexes.")
+    args = parser.parse_args()
+    database_root = args.database_dir if args.database_dir.is_absolute() else ROOT / args.database_dir
+    database_root = database_root.resolve()
+    if ROOT.resolve() not in database_root.parents:
+        raise ValueError("database directory must stay inside the project root")
     def forbid_model(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
         raise RuntimeError("retrieval ablation must not call a model")
 
@@ -245,7 +273,7 @@ def main() -> None:
     for group in GROUPS:
         group_items = [item for item in _gold(group) if not item["abstain"]]
         groups.append({"group_id": group, "questions": [
-            _run_question(group, item) for item in group_items]})
+            _run_question(group, item, database_root) for item in group_items]})
     cases = [question for group in groups for question in group["questions"]]
     totals: dict[str, dict[str, int]] = {}
     for question in cases:
@@ -267,7 +295,30 @@ def main() -> None:
         "scope": {"groups": list(GROUPS), "answerable_questions": len(cases),
                   "gold_pages": sum(question["targets"] for question in cases),
                   "model_calls": 0},
+        "source_identity": {
+            "git_commit": subprocess.run(
+                ["git", "-C", str(ROOT), "rev-parse", "HEAD"], check=True,
+                capture_output=True, text=True, encoding="utf-8").stdout.strip(),
+            "public_gold_sha256": {
+                group: _sha256(ROOT / "evals" / f"{group}-development-gold-{DATE}.jsonl")
+                for group in GROUPS},
+            "development_db_sha256": {
+                group: _sha256(database_root / f"{group}-development.sqlite3")
+                for group in GROUPS},
+        },
         "variants": totals,
+        "retrieval_rates": {
+            variant: {
+                "page_recall": round(stats["page_hits"] / stats["gold_pages"], 6)
+                if stats["gold_pages"] else 0.0,
+                "exact_phrase_chunk_recall": round(
+                    stats["gold_phrase_chunks"] / stats["gold_phrases"], 6)
+                if stats["gold_phrases"] else 0.0,
+            }
+            for variant, stats in totals.items()},
+        "not_measured": ["answer correctness without generation or human review",
+                         "unanswerable refusal precision; this run includes answerable questions only",
+                         "model tokens and model latency; model_calls=0"],
         "groups": groups,
         "methods": {
             "bm25_and_expanded": "Native retrieval functions; page and exact gold-phrase-containing chunk rank recorded.",
@@ -280,7 +331,13 @@ def main() -> None:
                         "候选召回和 extractive phrase containment 不代表语义正确率。",
                         "metadata_rerank 权重是诊断性对照，未经新数据验证。"],
     }
-    output = ROOT / "evals/pt7-pt8-pt10-pt11-retrieval-ablation-20261023.json"
+    output = args.output if args.output.is_absolute() else ROOT / args.output
+    output = output.resolve()
+    if ROOT.resolve() not in output.parents:
+        raise ValueError("output must stay inside the project root")
+    if args.summary_only:
+        report = _summary_only_report(report)
+    output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"output": str(output), "scope": report["scope"],
                       "variants": totals}, ensure_ascii=False, indent=2))
