@@ -60,3 +60,29 @@ python -m pytest -q -p no:cacheprovider tests/test_public_bge_ablation_contract.
 ```
 
 详细聚合、来源 manifest/gold 哈希与样本边界见[机器可读 BGE 报告](../../evals/pt7-pt8-pt10-pt11-bge-ablation-20261202.json)。
+
+## 50 题/30 篇公开语料扩展诊断
+
+为匹配计划样本规模，新增 `--full-public-50-diagnostic` 入口，覆盖 PT5–PT14 的 10 个 manifest 与 30 篇 CC BY 4.0 PDF。runner 逐份核 PDF 哈希，并核对 manifest 声明的 gold 路径与 SHA-256。隔离索引写入新的 `.tmp/` 目录；不读取 `.local`。PT6/PT9/PT12 的 manifest 标为 `test_holdout`，本次显式允许它们只用于揭盲诊断；PT15/PT17 的 final-paper-disjoint holdout 未读取。外部模型调用为 0。
+
+50 题中 45 题可答、5 题不可答。检索召回只对 45 道可答题和 59 个 gold 页/短语槽计分；不可答拒答率未测。
+
+| 检索臂 | 页 Recall@5/10 | 精确短语 chunk Recall@5/10 | 平均/P95 延迟（ms） |
+|---|---:|---:|---:|
+| BM25 | 54.24% / 67.80% | 40.68% / 47.46% | 130.904 / 185.433 |
+| BGE | 40.68% / 45.76% | 22.03% / 32.20% | 173.240 / 237.498 |
+| BM25+BGE/RRF | 59.32% / 69.49% | 42.37% / 49.15% | 290.640 / 427.394 |
+
+相较 BGE，混合臂页 Recall@5 +18.64 个百分点；相较 BM25 +5.08 个百分点。混合臂 P95 延迟约 1.54 倍 BM25。结果来自已见公开题，包含曾标记为 holdout 的 PT6/PT9/PT12；这些题已揭盲，不得再声称盲测。这里只测检索候选覆盖，不测生成答案、拒答、LLM rerank、Reflect、token 成本或生产性能。
+
+复现：
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_pt_public_bge_ablation.py --work-dir .tmp\pt-bge-public-50-<run-id> --output evals\pt5-pt14-public-50-bge-ablation-20261202.json --prepare-index-only --full-public-50-diagnostic
+$env:HF_HUB_OFFLINE = '1'
+$env:TRANSFORMERS_OFFLINE = '1'
+python scripts\evaluate_pt_public_bge_ablation.py --work-dir .tmp\pt-bge-public-50-<run-id> --output evals\pt5-pt14-public-50-bge-ablation-20261202.json --evaluate-existing-index --full-public-50-diagnostic
+python -m pytest -q -p no:cacheprovider tests\test_public_bge_ablation_contract.py
+```
+
+完整聚合和 manifest/gold 哈希见[机器报告](../../evals/pt5-pt14-public-50-bge-ablation-20261202.json)。

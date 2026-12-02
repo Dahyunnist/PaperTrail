@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "dataset_role": "public_exposed_mixed_diagnostic",
+  "created_at_utc": "2026-12-02T07:34:47Z",
+  "source_groups": [
+    "pt5",
+    "pt6",
+    "pt7",
+    "pt8",
+    "pt9",
+    "pt10",
+    "pt11",
+    "pt12",
+    "pt13",
+    "pt14"
+  ],
+  "answerable_question_counts_by_group": {
+    "pt5": 6,
+    "pt6": 5,
+    "pt7": 5,
+    "pt8": 3,
+    "pt9": 5,
+    "pt10": 4,
+    "pt11": 4,
+    "pt12": 5,
+    "pt13": 4,
+    "pt14": 4
+  },
+  "unanswerable_question_counts_by_group": {
+    "pt5": 0,
+    "pt6": 1,
+    "pt7": 1,
+    "pt8": 1,
+    "pt9": 1,
+    "pt10": 0,
+    "pt11": 0,
+    "pt12": 1,
+    "pt13": 0,
+    "pt14": 0
+  },
+  "total_question_count": 50,
+  "answerable_question_count": 45,
+  "public_pdf_count": 30,
+  "public_source_manifest_sha256": {
+    "pt5": "336f62f6f69b4aa79586323fceeaf6b9e518692ea25bd002285ce5dd44a979e9",
+    "pt6": "0513a95c05ea9785ae88227fc1401d0ee70bf200bbce2b5bf4296e2f5dd45a52",
+    "pt7": "8850a682195d2860c4a4026fc8e24bf1358dae3c89789ed9ea220ca55ba8ef3d",
+    "pt8": "caf7f4987381357d6d4ce118e712949e0008179546cbe7a3f18932482201527d",
+    "pt9": "262451affe7148f7fa30708655fcb79dbb6b3e5b477e7e969090037bba7608b4",
+    "pt10": "0aa00e77319684fa2136b3fd32bff82cfd08553c248364608a09b117494ad3fa",
+    "pt11": "739c675fc3ae80635540a2a1951985ad05d74e04774890290c44f16b11e4c50a",
+    "pt12": "8ce22f880dca8d0bd23b0d3bec4ebc1c5a9ad629f5bf168e1e7a2b4447856b14",
+    "pt13": "4f13cee0da876e6d2e0f993b718ac2a29412f782669f3fa624d7e49ddb3e1ba2",
+    "pt14": "985d19e588733b09ccb21dcd6892fd928e806406f8215a7ae197ebf3c71601f8"
+  },
+  "public_gold_sha256_local_only": {
+    "pt5": "695dd992dd13cd091c9aa384cac97fb8e68c1d962075a3bb70ea6c6eda93584d",
+    "pt6": "247089bf9dcb0b0901b143d3b58f8a8456a9c931de7f8088b61c360e4e6de827",
+    "pt7": "1988b33fafe7817277fa54ab1bbf240b159dd7d856f0ee1efa76f2216ee2463d",
+    "pt8": "9a4aa48523bf01f9fb12b9a514ebeffc41f69f49cf583c768f59f695834c30dd",
+    "pt9": "efe19dd142381ad36e36d928e37c0bfa4292c2423faacdb5e230054961160c39",
+    "pt10": "a5fa387dc80a977241c7e05fc697d7154134c608058368389a0f565c7b3d5a3f",
+    "pt11": "6a5808b12a021d8ee382a9d035fe846ed9ab5f99451281985919222cd06d49b7",
+    "pt12": "d1ee0919a8bcddb3b040b573dc53b871f46e2dc54aa674d63d29d35d1d1ea01f",
+    "pt13": "e74729376879b3465497f93f1ee38c3e89d39820c4c37a82409b16c1f27fcaf7",
+    "pt14": "dbe99316c71830fc530ac5b48b2064b1370aab56b13bee68d38d636d6ad87a7a"
+  },
+  "retrieval_modes": [
+    "bm25",
+    "bge",
+    "hybrid_bge"
+  ],
+  "variants": {
+    "bm25": {
+      "questions": 45,
+      "gold_page_slots": 59,
+      "page_recall_at_5": 0.542373,
+      "page_recall_at_10": 0.677966,
+      "gold_phrase_chunk_slots": 59,
+      "phrase_chunk_recall_at_5": 0.40678,
+      "phrase_chunk_recall_at_10": 0.474576,
+      "mean_latency_ms": 130.904,
+      "p95_latency_ms": 185.433
+    },
+    "bge": {
+      "questions": 45,
+      "gold_page_slots": 59,
+      "page_recall_at_5": 0.40678,
+      "page_recall_at_10": 0.457627,
+      "gold_phrase_chunk_slots": 59,
+      "phrase_chunk_recall_at_5": 0.220339,
+      "phrase_chunk_recall_at_10": 0.322034,
+      "mean_latency_ms": 173.24,
+      "p95_latency_ms": 237.498
+    },
+    "hybrid_bge": {
+      "questions": 45,
+      "gold_page_slots": 59,
+      "page_recall_at_5": 0.59322,
+      "page_recall_at_10": 0.694915,
+      "gold_phrase_chunk_slots": 59,
+      "phrase_chunk_recall_at_5": 0.423729,
+      "phrase_chunk_recall_at_10": 0.491525,
+      "mean_latency_ms": 290.64,
+      "p95_latency_ms": 427.394
+    }
+  },
+  "latency_scope": "warm retrieval calls after index construction and local model load; excludes PDF parsing and index/model startup",
+  "external_model_calls": 0,
+  "local_embedding_model": "BAAI/bge-small-zh-v1.5",
+  "local_embedding_model_revision": "7999e1d3359715c523056ef9478215996d62a620",
+  "answer_correctness_evaluated": false,
+  "unanswerable_refusal_evaluated": false,
+  "not_measured": [
+    "LLM reranker, generation, Reflect, token cost, and external-model latency",
+    "answer correctness and unanswerable refusal; this is retrieval-only"
+  ],
+  "limitations": [
+    "50 题诊断含 PT6/PT9/PT12 已标记 test_holdout 的公开数据；结果已揭盲，不可再称盲测。",
+    "Recall 仅衡量 gold 页槽与 gold 短语 chunk 覆盖，不等于答案正确率。",
+    "BGE 在本机 CPU 离线运行；延迟不含部署、网络或生成端。",
+    "检索延迟在索引建成且本地模型加载后测量，不含 PDF 解析、建索引和模型启动。",
+    "报告不包含题面、gold 引文、文档文本或本机绝对路径。"
+  ]
+}

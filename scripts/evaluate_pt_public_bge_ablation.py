@@ -21,6 +21,7 @@ from papertrail.semantic import build_bge_index
 from papertrail.s1_index import index_selection, open_database
 
 GROUPS = ("pt7", "pt8", "pt10", "pt11")
+PUBLIC_50_GROUPS = tuple(f"pt{number}" for number in range(5, 15))
 DATE = "20261023"
 MODES = ("bm25", "bge", "hybrid_bge")
 
@@ -40,24 +41,41 @@ def percentile95(values: list[float]) -> float:
     return round(ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)], 3)
 
 
-def _public_inputs() -> tuple[list[dict[str, Any]], dict[str, str]]:
+def _manifest_path(group: str) -> Path:
+    public = ROOT / "evals" / f"{group}-public-source-manifest-{DATE}.json"
+    heldout = ROOT / "evals" / f"{group}-heldout-source-manifest-{DATE}.json"
+    return public if public.is_file() else heldout
+
+
+def _public_inputs(groups: tuple[str, ...] = GROUPS, *, allow_exposed: bool = False
+                  ) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, str]]:
     selected: list[dict[str, Any]] = []
     manifest_hashes: dict[str, str] = {}
-    for group in GROUPS:
-        manifest_path = ROOT / "evals" / f"{group}-public-source-manifest-{DATE}.json"
+    root_paths: dict[str, str] = {}
+    allowed = set(GROUPS) | set(PUBLIC_50_GROUPS)
+    if not groups or any(group not in allowed for group in groups):
+        raise ValueError("requested source groups are outside the public allowlist")
+    for group in groups:
+        manifest_path = _manifest_path(group)
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if manifest.get("license") != "CC BY 4.0" or manifest.get("dataset_role") != "development":
-            raise ValueError(f"{group} is not a registered CC BY 4.0 development group")
+        role = manifest.get("dataset_role")
+        if manifest.get("license") != "CC BY 4.0":
+            raise ValueError(f"{group} is not registered under CC BY 4.0")
+        if role != "development" and not allow_exposed:
+            raise ValueError(f"{group} is not a development group")
+        if role not in (None, "development", "test_holdout"):
+            raise ValueError(f"{group} has an unsupported evaluation role")
         manifest_hashes[group] = sha256(manifest_path)
         for source in manifest.get("sources", []):
-            if source.get("benchmark_role") != "development":
-                raise ValueError(f"{group} contains a non-development source")
+            if source.get("benchmark_role") != role:
+                raise ValueError(f"{group} contains a source with an unexpected benchmark role")
             path = (ROOT / source["local_pdf"]).resolve()
             if ROOT.resolve() not in path.parents or not path.is_file():
                 raise ValueError(f"{group} has a missing or out-of-project public PDF")
             actual_hash = sha256(path)
             if actual_hash != source.get("local_pdf_sha256"):
                 raise ValueError(f"{group} public PDF hash mismatch")
+            root_paths[group] = path.parent.relative_to(ROOT.resolve()).as_posix()
             selected.append({
                 "root_id": group,
                 "file_name": path.name,
@@ -66,7 +84,7 @@ def _public_inputs() -> tuple[list[dict[str, Any]], dict[str, str]]:
                 "kind": "pdf",
                 "source_type": "original_pdf",
             })
-    return selected, manifest_hashes
+    return selected, manifest_hashes, root_paths
 
 
 def _targets(rows: list[dict[str, Any]], evidence: list[dict[str, Any]], k: int) -> tuple[int, int]:
@@ -87,16 +105,17 @@ def _targets(rows: list[dict[str, Any]], evidence: list[dict[str, Any]], k: int)
     return page_hits, phrase_hits
 
 
-def prepare_public_index(database_dir: Path) -> dict[str, Any]:
+def prepare_public_index(database_dir: Path, groups: tuple[str, ...] = GROUPS,
+                         *, allow_exposed: bool = False) -> dict[str, Any]:
     if database_dir.exists():
         raise FileExistsError("refusing to reuse a prior BGE ablation workspace")
     database_dir.mkdir(parents=True)
-    selected, source_hashes = _public_inputs()
+    selected, source_hashes, root_paths = _public_inputs(groups, allow_exposed=allow_exposed)
     source_config = database_dir / "sources.yaml"
     source_config.write_text(
         "roots:\n" + "".join(
-            f"  - id: {group}\n    path: {json.dumps(str(ROOT / 'evals' / 'fixtures' / f'{group}-development'), ensure_ascii=False)}\n"
-            for group in GROUPS
+            f"  - id: {group}\n    path: {json.dumps(str(ROOT / root_paths[group]), ensure_ascii=False)}\n"
+            for group in groups
         ), encoding="utf-8")
     selection_path = database_dir / "selection.jsonl"
     selection_path.write_text(
@@ -116,24 +135,32 @@ def prepare_public_index(database_dir: Path) -> dict[str, Any]:
             "source_manifest_sha256": source_hashes}
 
 
-def run(database_dir: Path, output: Path, prepare_index: bool = True) -> dict[str, Any]:
+def run(database_dir: Path, output: Path, prepare_index: bool = True,
+        groups: tuple[str, ...] = GROUPS, *, allow_exposed: bool = False) -> dict[str, Any]:
     if prepare_index:
-        prepare_public_index(database_dir)
+        prepare_public_index(database_dir, groups, allow_exposed=allow_exposed)
     database = database_dir / "public-development.sqlite3"
     if not database.is_file():
         raise FileNotFoundError("isolated public development index does not exist")
-    selected, source_hashes = _public_inputs()
+    selected, source_hashes, _ = _public_inputs(groups, allow_exposed=allow_exposed)
     artifact = database_dir / "public-development.bge.joblib"
     build_bge_index(database, artifact)
 
     gold_hashes: dict[str, str] = {}
-    groups: dict[str, list[dict[str, Any]]] = {}
-    for group in GROUPS:
-        gold_path = ROOT / "evals" / f"{group}-development-gold-{DATE}.jsonl"
+    group_items: dict[str, list[dict[str, Any]]] = {}
+    for group in groups:
+        manifest = json.loads(_manifest_path(group).read_text(encoding="utf-8"))
+        gold_path = (ROOT / manifest["gold_file"]).resolve()
+        if ROOT.resolve() not in gold_path.parents:
+            raise ValueError(f"{group} gold path escapes the repository")
+        if not gold_path.is_file() or sha256(gold_path) != manifest.get("gold_sha256"):
+            raise ValueError(f"{group} gold does not match the registered manifest")
         gold_hashes[group] = sha256(gold_path)
         items = [json.loads(line) for line in gold_path.read_text(encoding="utf-8").splitlines()
                  if line.strip()]
-        groups[group] = [item for item in items if not item["abstain"]]
+        if len(items) != manifest.get("question_count"):
+            raise ValueError(f"{group} question count does not match the registered manifest")
+        group_items[group] = items
 
     accum: dict[str, dict[str, Any]] = {
         mode: {"gold_pages": 0, "page_hits_at_5": 0, "page_hits_at_10": 0,
@@ -142,10 +169,12 @@ def run(database_dir: Path, output: Path, prepare_index: bool = True) -> dict[st
         for mode in MODES
     }
     group_counts: dict[str, int] = {}
-    for group, items in groups.items():
-        group_counts[group] = len(items)
+    unanswerable_counts: dict[str, int] = {}
+    for group, items in group_items.items():
+        group_counts[group] = sum(1 for item in items if not item["abstain"])
+        unanswerable_counts[group] = sum(1 for item in items if item["abstain"])
         for item in items:
-            if not item.get("evidence"):
+            if item["abstain"] or not item.get("evidence"):
                 continue
             for mode in MODES:
                 started = time.perf_counter()
@@ -183,10 +212,13 @@ def run(database_dir: Path, output: Path, prepare_index: bool = True) -> dict[st
 
     report = {
         "schema_version": 1,
-        "dataset_role": "public_development_diagnostic",
+        "dataset_role": ("public_exposed_mixed_diagnostic"
+                         if allow_exposed else "public_development_diagnostic"),
         "created_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "source_groups": list(GROUPS),
-        "question_counts_by_group": group_counts,
+        "source_groups": list(groups),
+        "answerable_question_counts_by_group": group_counts,
+        "unanswerable_question_counts_by_group": unanswerable_counts,
+        "total_question_count": sum(group_counts.values()) + sum(unanswerable_counts.values()),
         "answerable_question_count": sum(group_counts.values()),
         "public_pdf_count": len(selected),
         "public_source_manifest_sha256": source_hashes,
@@ -204,7 +236,8 @@ def run(database_dir: Path, output: Path, prepare_index: bool = True) -> dict[st
             "answer correctness and unanswerable refusal; this is retrieval-only",
         ],
         "limitations": [
-            "仅 16 道已见公开开发题，不是盲测，不外推到 50 题或生产语料。",
+            ("50 题诊断含 PT6/PT9/PT12 已标记 test_holdout 的公开数据；结果已揭盲，不可再称盲测。"
+             if allow_exposed else "仅 16 道已见公开开发题，不是盲测，不外推到 50 题或生产语料。"),
             "Recall 仅衡量 gold 页槽与 gold 短语 chunk 覆盖，不等于答案正确率。",
             "BGE 在本机 CPU 离线运行；延迟不含部署、网络或生成端。",
             "检索延迟在索引建成且本地模型加载后测量，不含 PDF 解析、建索引和模型启动。",
@@ -225,6 +258,8 @@ def main() -> None:
                         help="Build the public-only PDF index, without loading BGE")
     parser.add_argument("--evaluate-existing-index", action="store_true",
                         help="Evaluate an existing isolated public-only index")
+    parser.add_argument("--full-public-50-diagnostic", action="store_true",
+                        help="Use PT5–PT14, including exposed PT6/PT9/PT12 holdouts; diagnostic only")
     args = parser.parse_args()
     work_dir = args.work_dir if args.work_dir.is_absolute() else ROOT / args.work_dir
     output = args.output if args.output.is_absolute() else ROOT / args.output
@@ -234,13 +269,16 @@ def main() -> None:
         raise ValueError("work directory and report must remain inside the repository")
     if args.prepare_index_only and args.evaluate_existing_index:
         parser.error("index preparation and evaluation-only modes are mutually exclusive")
+    groups = PUBLIC_50_GROUPS if args.full_public_50_diagnostic else GROUPS
+    allow_exposed = args.full_public_50_diagnostic
     if args.prepare_index_only:
-        result = prepare_public_index(work_dir)
+        result = prepare_public_index(work_dir, groups, allow_exposed=allow_exposed)
         print(json.dumps({"prepared_public_pdf_count": result["added"],
                           "public_source_manifest_sha256": result["source_manifest_sha256"]},
                          ensure_ascii=False, indent=2))
         return
-    result = run(work_dir, output, prepare_index=not args.evaluate_existing_index)
+    result = run(work_dir, output, prepare_index=not args.evaluate_existing_index,
+                 groups=groups, allow_exposed=allow_exposed)
     print(json.dumps({"output": output.relative_to(ROOT.resolve()).as_posix(),
                       "answerable_question_count": result["answerable_question_count"],
                       "variants": result["variants"],
