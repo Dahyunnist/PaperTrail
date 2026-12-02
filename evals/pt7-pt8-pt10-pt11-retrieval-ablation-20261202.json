@@ -1,0 +1,281 @@
+{
+  "schema_version": 1,
+  "dataset_role": "development_diagnostic",
+  "scope": {
+    "groups": [
+      "pt7",
+      "pt8",
+      "pt10",
+      "pt11"
+    ],
+    "answerable_questions": 16,
+    "gold_pages": 20,
+    "model_calls": 0
+  },
+  "source_identity": {
+    "git_commit": "0e7414e7b2b591ac5e3bd7f4e5e07de58d5b7c20",
+    "public_gold_sha256": {
+      "pt7": "1988b33fafe7817277fa54ab1bbf240b159dd7d856f0ee1efa76f2216ee2463d",
+      "pt8": "9a4aa48523bf01f9fb12b9a514ebeffc41f69f49cf583c768f59f695834c30dd",
+      "pt10": "a5fa387dc80a977241c7e05fc697d7154134c608058368389a0f565c7b3d5a3f",
+      "pt11": "6a5808b12a021d8ee382a9d035fe846ed9ab5f99451281985919222cd06d49b7"
+    },
+    "development_db_sha256": {
+      "pt7": "ff136989c0e6e455ff2574229b16d4d2f99b42a112bb084002b1c4967376dbd0",
+      "pt8": "efb9be0c39a59e66f3e51265361c9c0d2dcb76b8779cc1bbdeb8fdc7ba2aa64b",
+      "pt10": "6dedd63caa52b8e088379a14de64aca0de99a56f9277c4d32612b0f58b00dc4c",
+      "pt11": "d1a3d40d671870c0045e71c8a5bd111c727c879034f5005f6fa07e07dc692684"
+    }
+  },
+  "variants": {
+    "bm25@20": {
+      "gold_pages": 20,
+      "page_hits": 14,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 10
+    },
+    "bm25@40": {
+      "gold_pages": 20,
+      "page_hits": 19,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 14
+    },
+    "bm25@80": {
+      "gold_pages": 20,
+      "page_hits": 19,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 17
+    },
+    "bm25_expanded@20": {
+      "gold_pages": 20,
+      "page_hits": 15,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 11
+    },
+    "bm25_expanded@40": {
+      "gold_pages": 20,
+      "page_hits": 18,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 15
+    },
+    "bm25_expanded@80": {
+      "gold_pages": 20,
+      "page_hits": 20,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 18
+    },
+    "metadata_rerank_expanded80_to20": {
+      "gold_pages": 20,
+      "page_hits": 15,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 11
+    },
+    "page_unique_expanded80_to20": {
+      "gold_pages": 20,
+      "page_hits": 18,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 9
+    },
+    "ask_bm25_limit5": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "ask_bm25_expanded_limit5": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_depth20_title2_min2_limit5": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_expanded_depth20_title2_min2_limit5": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_expanded_depth20_title0_min2_limit5": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_expanded_depth20_title2_min1_limit5": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_expanded_depth20_paper_roundrobin": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_expanded_depth20_page_roundrobin": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 3
+    },
+    "bm25_expanded_depth40_title2_min2_limit5": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_expanded_depth80_title2_min2_limit5": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_expanded_depth80_title0_min2_limit5": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_expanded_depth80_title2_min1_limit5": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_expanded_depth80_paper_roundrobin": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    },
+    "bm25_expanded_depth80_page_roundrobin": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 3
+    },
+    "bm25_expanded_depth80_title2_min2_limit8": {
+      "gold_pages": 20,
+      "page_hits": 10,
+      "gold_phrases": 20,
+      "gold_phrase_chunks": 5
+    }
+  },
+  "retrieval_rates": {
+    "bm25@20": {
+      "page_recall": 0.7,
+      "exact_phrase_chunk_recall": 0.5
+    },
+    "bm25@40": {
+      "page_recall": 0.95,
+      "exact_phrase_chunk_recall": 0.7
+    },
+    "bm25@80": {
+      "page_recall": 0.95,
+      "exact_phrase_chunk_recall": 0.85
+    },
+    "bm25_expanded@20": {
+      "page_recall": 0.75,
+      "exact_phrase_chunk_recall": 0.55
+    },
+    "bm25_expanded@40": {
+      "page_recall": 0.9,
+      "exact_phrase_chunk_recall": 0.75
+    },
+    "bm25_expanded@80": {
+      "page_recall": 1.0,
+      "exact_phrase_chunk_recall": 0.9
+    },
+    "metadata_rerank_expanded80_to20": {
+      "page_recall": 0.75,
+      "exact_phrase_chunk_recall": 0.55
+    },
+    "page_unique_expanded80_to20": {
+      "page_recall": 0.9,
+      "exact_phrase_chunk_recall": 0.45
+    },
+    "ask_bm25_limit5": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "ask_bm25_expanded_limit5": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_depth20_title2_min2_limit5": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_expanded_depth20_title2_min2_limit5": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_expanded_depth20_title0_min2_limit5": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_expanded_depth20_title2_min1_limit5": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_expanded_depth20_paper_roundrobin": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_expanded_depth20_page_roundrobin": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.15
+    },
+    "bm25_expanded_depth40_title2_min2_limit5": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_expanded_depth80_title2_min2_limit5": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_expanded_depth80_title0_min2_limit5": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_expanded_depth80_title2_min1_limit5": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_expanded_depth80_paper_roundrobin": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    },
+    "bm25_expanded_depth80_page_roundrobin": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.15
+    },
+    "bm25_expanded_depth80_title2_min2_limit8": {
+      "page_recall": 0.5,
+      "exact_phrase_chunk_recall": 0.25
+    }
+  },
+  "not_measured": [
+    "answer correctness without generation or human review",
+    "unanswerable refusal precision; this run includes answerable questions only",
+    "model tokens and model latency; model_calls=0"
+  ],
+  "methods": {
+    "bm25_and_expanded": "Native retrieval functions; page and exact gold-phrase-containing chunk rank recorded.",
+    "candidate_depth": "Direct retrieval and simulated extractive selection tested depths 20/40/80; actual QA run confirms mode-specific output.",
+    "metadata_rerank": "Expanded top-80 rescored with section lexical overlap 0.001 and title overlap 0.0005 per token.",
+    "page_unique": "Expanded top-80 collapsed to first-ranked unique SHA/page pairs before top-20 recall.",
+    "metadata_scope": "Every variant retains original_pdf source-type filter; no gold paper/title is used to filter candidates."
+  },
+  "limitations": [
+    "仅使用公开开发组；不读取 PT15、PT9、PT12 或冻结 gold。",
+    "候选召回和 extractive phrase containment 不代表语义正确率。",
+    "metadata_rerank 权重是诊断性对照，未经新数据验证。"
+  ]
+}
