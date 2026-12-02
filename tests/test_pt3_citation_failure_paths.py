@@ -33,6 +33,28 @@ def test_matching_quote_on_wrong_source_file_does_not_pass_citation_attribution(
     assert not _validate_quote(str(source_a), sha_a, 1, "Synthetic result reports 24 units.", {})
 
 
+def test_synthetic_badcase_wrong_page_and_fabricated_quote_recover_after_correction(tmp_path):
+    quote = "Synthetic study reports 42 calibrated units."
+    source = tmp_path / "synthetic-only-source.pdf"
+    doc = fitz.open()
+    doc.new_page().insert_text((40, 60), quote)
+    doc.new_page().insert_text((40, 60), "Synthetic appendix without the result.")
+    doc.save(source)
+    doc.close()
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    provenance = {"sha256": digest, "pdf_page": 1, "quote": quote}
+
+    # Fault 1: stale page pointer. Fault 2: fabricated excerpt.
+    assert not _validate_quote(str(source), provenance["sha256"], 2, quote, {})
+    assert not _validate_quote(str(source), provenance["sha256"], 1,
+                               "Synthetic study reports 99 calibrated units.", {})
+
+    # Corrected record passes the same SHA/page/exact-quote gate.
+    assert _validate_quote(str(source), provenance["sha256"], provenance["pdf_page"],
+                           provenance["quote"], {})
+    assert not _validate_quote(str(source), "0" * 64, provenance["pdf_page"], quote, {})
+
+
 def test_chunk_quote_requires_chunk_page_and_source_to_match(tmp_path):
     quote = "Synthetic result reports 42 units after calibration."
     source = tmp_path / "source.pdf"
