@@ -24,7 +24,8 @@
 
 ## 坏例复核
 
-- **P14-02**：两条所需引文在 BM25 与扩展 BM25 的 top-5/top-10 均出现。它说明当前隔离检索能取回原文；它没有证明完整应用链路会生成正确综合答案，因此旧 P14 QA 报告中的 false abstention 仍保留，不计为已修复。
+- **P14-01**：旧 QA 报告显示该可答题被拒答，状态为 abstained；两条 claim 均被拒，refusal_stage 为 synthesis_or_review。现有记录不能区分 generation omission 与 review false negative，因此根因未定，也未修复。
+- **P14-02**：旧 QA 报告显示状态为 generated_claims_reviewed，answered=true 且 coverage_complete=true。它不是 false abstention。当前检索报告只说明隔离检索能否取回预期引文，不复测综合答案质量。
 - **P14-07**：原问题 top-5 与 top-10 均只取回 3 条预期引文中的 2 条。额外对可见开发题运行一次人工改写查询 `urban rural total sample size median deliveries Study A`，top-5 取回 3/3 条引文。此改写在同一开发题上调试，属于诊断候选，不是独立验证；产品查询逻辑未更改。
 - **P14-04** 与 **P14-10**：本轮未修改或重跑其 QA 评分；旧报告中跨文献引用不全与对缺失统计量的错误回答仍是已知失败。
 
