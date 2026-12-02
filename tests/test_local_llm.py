@@ -1,41 +1,39 @@
 import json
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
 from papertrail.local_llm import ModelResponseTruncated, chat_json
 
 
-def test_local_chat_client_uses_loopback_ollama_json_api(monkeypatch):
+def test_local_chat_client_uses_ollama_json_api_with_injected_transport(monkeypatch):
+    import papertrail.local_llm as llm
     seen = {}
 
-    class Handler(BaseHTTPRequestHandler):
-        def do_POST(self):
-            seen["path"] = self.path
-            seen["payload"] = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            body = json.dumps({"message": {"content": "{\"ok\":true}"}}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+    class Response:
+        def __enter__(self):
+            return self
 
-        def log_message(self, *_args):
-            pass
+        def __exit__(self, *_args):
+            return False
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    monkeypatch.setenv("PAPERTRAIL_OLLAMA_URL", f"http://127.0.0.1:{server.server_port}")
-    try:
-        result = chat_json("local-test-model", "system", "prompt")
-    finally:
-        server.shutdown()
-        thread.join(timeout=2)
+        def read(self):
+            return json.dumps({"message": {"content": "{\"ok\":true}"},
+                               "prompt_eval_count": 4, "eval_count": 2}).encode()
+
+    def mock_open(request, timeout):
+        seen["url"] = request.full_url
+        seen["payload"] = json.loads(request.data)
+        seen["timeout"] = timeout
+        return Response()
+
+    monkeypatch.setenv("PAPERTRAIL_OLLAMA_URL", "http://127.0.0.1:11434")
+    monkeypatch.setenv("PAPERTRAIL_LLM_TIMEOUT", "9")
+    monkeypatch.setattr(llm, "urlopen", mock_open)
+    result = chat_json("local-test-model", "system", "prompt")
     assert result["ok"] is True
-    assert result["_usage"]["eval_count"] is None
-    assert seen["path"] == "/api/chat"
+    assert result["_usage"]["eval_count"] == 2
+    assert seen["url"] == "http://127.0.0.1:11434/api/chat"
+    assert seen["timeout"] == 9
     assert seen["payload"]["model"] == "local-test-model"
     assert seen["payload"]["format"] == "json"
 
