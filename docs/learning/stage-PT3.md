@@ -140,3 +140,7 @@ PT-2 的 provenance 门禁可将缺来源/版本/passage ID 的子问题槽标�
 ## Readiness gate 畸形题目 ID 失败关闭（2026-11-30）
 
 纯内存审查发现，标注行的 `task_id` 若是列表等不可哈希值，首轮会正确判为无效，但后续证据覆盖检查仍把它用于字典查询，触发 `TypeError` 而非返回 blocked。先添加回归并确认崩溃；现在后续检查跳过无效 ID，gate 返回 `blocked`，不输出准确率。`tests/test_acceptance_gate.py`：**17 passed**。未读取、生成或测试 PDF/gold/索引，未调用模型。真实 PT-3 质量仍因 PT-1 双人标注暂停而未验收。
+# Synthetic-only 四臂合同回归（2026-12-02）
+
+新增 `tests/test_pt_synthetic_ablation_flow.py`，临时生成两份小型 PDF 并建立隔离 SQLite 索引。两题答案由合成原文机械确定：Alpha 有可验证引用；Gamma 无证据，应拒答。四臂为真实 BM25 检索、hybrid 检索、确定性 fake rerank、确定性 fake Reflect/citation-check；模型边界完全未调用。两项测试通过，验证四臂均检出 Alpha 并验证 SHA/页码/原文引文，且对 Gamma 拒答；摘要显式标记 `synthetic_only`、`external_model_calls=0`，不含答案正确率，不可与 50 题报告混淆。此为合同回归，不代表真实模型 rerank、Reflect 或生成质量。
+

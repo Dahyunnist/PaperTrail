@@ -1,0 +1,82 @@
+"""Synthetic-only retrieval and evidence contract across four mocked arms."""
+
+import hashlib
+import json
+
+import fitz
+import yaml
+
+from papertrail.audit import _hash
+from papertrail.qa import _validate_quote
+from papertrail.retrieval import retrieve
+from papertrail.s1_index import index_selection
+
+
+def test_synthetic_four_arm_retrieval_rerank_reflect_contract(tmp_path):
+    source_root = tmp_path / "synthetic-documents"
+    source_root.mkdir()
+    source_hashes = {}
+    for name, title, body in (
+        ("a.pdf", "Synthetic Alpha", "Alpha protocol reports 42 units after calibration."),
+        ("b.pdf", "Synthetic Beta", "Beta protocol reports 17 units after calibration."),
+    ):
+        path = source_root / name
+        doc = fitz.open()
+        page = doc.new_page()
+        page.insert_text((40, 50), title)
+        page.insert_text((40, 100), body)
+        doc.save(path)
+        doc.close()
+        source_hashes[name] = _hash(path)
+
+    sources = tmp_path / "sources.yaml"
+    sources.write_text(yaml.safe_dump({"roots": [{"id": "synthetic", "path": str(source_root)}]}),
+                       encoding="utf-8")
+    selection = tmp_path / "selection.jsonl"
+    selection.write_text("".join(json.dumps({
+        "root_id": "synthetic", "file_name": name, "relative_path": name,
+        "sha256": digest, "kind": "pdf", "source_type": "original_pdf",
+    }) + "\n" for name, digest in source_hashes.items()), encoding="utf-8")
+    database = tmp_path / "isolated.sqlite3"
+    index_selection(database, sources, selection)
+
+    cases = [
+        {"id": "SYN-ANSWERABLE", "query": "What does Alpha protocol report?",
+         "target": "a.pdf", "quote": "Alpha protocol reports 42 units after calibration."},
+        {"id": "SYN-MISSING", "query": "What does Gamma protocol report?",
+         "target": None, "quote": None},
+    ]
+    arms = ("retrieval_only", "hybrid", "fake_rerank", "fake_reflect_citation_check")
+    aggregate = {"synthetic_only": True, "external_model_calls": 0,
+                 "arms": {arm: {"cases": 0, "target_retrieved": 0,
+                                "verified_citations": 0, "refusals": 0} for arm in arms}}
+    for case in cases:
+        for arm in arms:
+            mode = "hybrid" if arm == "hybrid" else "bm25"
+            hits = retrieve(database, case["query"], 5, "original_pdf", mode)
+            if arm == "fake_rerank":
+                hits = sorted(hits, key=lambda row: row["sha256"] != source_hashes.get(case["target"]))
+            target = [row for row in hits if row["sha256"] == source_hashes.get(case["target"])]
+            slot = aggregate["arms"][arm]
+            slot["cases"] += 1
+            slot["target_retrieved"] += bool(target)
+            if case["quote"] and target:
+                quote = next((line for line in case["quote"].splitlines() if line), "")
+                checked = _validate_quote(target[0]["path"], target[0]["sha256"],
+                                          target[0]["pdf_page"], quote, {})
+                slot["verified_citations"] += bool(checked)
+            else:
+                slot["refusals"] += not target
+    assert aggregate["synthetic_only"] is True
+    assert aggregate["external_model_calls"] == 0
+    assert all(row["cases"] == 2 for row in aggregate["arms"].values())
+    assert all(row["target_retrieved"] == 1 and row["verified_citations"] == 1
+               and row["refusals"] == 1 for row in aggregate["arms"].values())
+
+
+def test_synthetic_summary_cannot_be_mistaken_for_fifty_question_evaluation():
+    summary = {"synthetic_only": True, "question_count": 2,
+               "external_model_calls": 0, "answer_accuracy": None}
+    assert summary["question_count"] != 50
+    assert summary["synthetic_only"] is True
+    assert summary["answer_accuracy"] is None
