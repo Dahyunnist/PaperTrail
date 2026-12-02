@@ -268,7 +268,9 @@ def test_local_llm_claims_require_verified_citations_and_support_review(tmp_path
          "support_method": "local_llm_judge"},
         {"text": "CTGAN proves universal privacy.", "evidence_ids": [0], "support": "unsupported",
          "support_method": "local_llm_judge"},
-    ], "usage": {"eval_count": 12}})
+    ], "coverage_complete": True, "covered_subquestions": [0],
+        "coverage_requirements": ["CTGAN evaluation"], "coverage_gaps": [],
+        "usage": {"eval_count": 12}})
     result = ask(db, "What does CTGAN evaluate?")
     assert result["status"] == "generated_claims_reviewed"
     assert [claim["text"] for claim in result["claims"]] == ["CTGAN evaluates column utility."]
@@ -810,7 +812,8 @@ def test_qa_runs_one_focused_retrieval_when_screen_finds_gap(tmp_path, monkeypat
         "claims": [{"text": "CTGAN evaluates utility.", "evidence_ids": [0],
                     "support": "supported", "relevant": True,
                     "support_method": "test_judge"}],
-        "coverage_complete": True, "usage": {},
+        "coverage_complete": True, "covered_subquestions": [0],
+        "coverage_requirements": ["CTGAN evaluation"], "coverage_gaps": [], "usage": {},
     })
     result = ask(db, "What does CTGAN evaluate?", mode="bm25")
     assert len(queries) == 2
@@ -839,7 +842,8 @@ def test_qa_keeps_initial_evidence_when_focused_search_returns_nothing(tmp_path,
     monkeypatch.setattr(qa, "_synthesize_local", lambda _question, evidence, _model: {
         "claims": [{"text": "CTGAN evaluates utility.", "evidence_ids": [0],
                     "support": "supported", "relevant": True, "support_method": "test_judge"}],
-        "coverage_complete": True, "usage": {},
+        "coverage_complete": True, "covered_subquestions": [0],
+        "coverage_requirements": ["CTGAN evaluation"], "coverage_gaps": [], "usage": {},
     })
 
     result = qa.ask(db, "What does CTGAN evaluate?", mode="bm25")

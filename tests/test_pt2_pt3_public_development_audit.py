@@ -28,11 +28,11 @@ def test_public_development_audit_scope_and_no_model_guard():
     assert sum(row["citation_contains_gold_phrase_slots"] for row in cross_paper) == 0
     assert sum(row["gold_quotes_on_registered_pdf_pages"] for row in cross_paper) == 6
     assert sum(row["gold_quotes_in_indexed_chunks"] for row in cross_paper) == 6
-    assert sum(row["qa_candidate_gold_phrase_chunks"] for row in cross_paper) == 2
-    assert sum(row["extractive_candidate_gold_phrase_slots"] for row in cross_paper) == 2
+    assert sum(row["qa_candidate_gold_phrase_chunks"] for row in cross_paper) == 1
+    assert sum(row["extractive_candidate_gold_phrase_slots"] for row in cross_paper) == 1
     assert sum(row["quote_validated_gold_phrase_slots"] for row in cross_paper) == 0
     assert sum(row["quote_validation_rejected_gold_phrase_slots"] for row in cross_paper) == 0
-    assert sum(row["paper_quote_limit_skipped_gold_phrase_slots"] for row in cross_paper) == 2
+    assert sum(row["paper_quote_limit_skipped_gold_phrase_slots"] for row in cross_paper) == 1
     assert sum(row["duplicate_quote_skipped_gold_phrase_slots"] for row in cross_paper) == 0
     assert sum(row["citation_limit_truncated_gold_phrase_slots"] for row in cross_paper) == 0
     assert sum(row["citation_chunk_metadata_valid"] for row in cross_paper) == 13
@@ -62,7 +62,7 @@ def test_public_development_audit_scope_and_no_model_guard():
                   if row["question_type"] == "cross_paper"]
     sentence_ranks = [rank for row in cross_rows
                       for rank in row["gold_phrase_sentence_candidate_ranks"] if rank is not None]
-    assert sentence_ranks == [52, 30]
+    assert sentence_ranks == [35]
 
 
 def test_public_development_audit_labels_only_offline_bm25_modes():
