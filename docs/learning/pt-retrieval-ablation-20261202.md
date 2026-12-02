@@ -36,3 +36,27 @@
 - PT1 双人标注与冻结 holdout 仍未完成。历史 PT10/PT11 漏检和 2026-11-15 审计计数漂移仍是未解决坏例。
 
 机器可读汇总：[检索消融报告](../../evals/pt7-pt8-pt10-pt11-retrieval-ablation-20261202.json)。
+
+## 离线 BGE 与 RRF 对照（2026-12-02）
+
+为隔离个人索引，新增独立 runner：只接受 PT7/PT8/PT10/PT11 来源 manifest 中登记的 CC BY 4.0 development PDF，并逐份校验 SHA-256；从 12 份公开 PDF 新建临时 SQLite 索引，不读取 `.local`。在本地 CPU、强制 Hugging Face 离线模式下加载已缓存的 `BAAI/bge-small-zh-v1.5`（revision `7999e1d3359715c523056ef9478215996d62a620`）。开发 gold 只在本机打分，报告仅写聚合数和哈希。外部模型调用为 0。
+
+| 检索臂 | 页 Recall@5 | 页 Recall@10 | 精确短语 chunk Recall@5 | 精确短语 chunk Recall@10 | 平均/P95 延迟（ms） |
+|---|---:|---:|---:|---:|---:|
+| BM25 | 55% | 65% | 40% | 50% | 78.578 / 120.680 |
+| BGE | 55% | 65% | 30% | 45% | 181.320 / 515.071 |
+| BM25+BGE/RRF | 65% | 65% | 50% | 55% | 238.803 / 353.730 |
+
+本轮相同索引、相同 16 题和 20 个证据槽；混合臂在 Recall@5 高于两单臂，但 Recall@10 页覆盖与 BM25 持平。BGE 单臂没有优于 BM25，混合臂延迟更高。延迟来自单次暖查询测量，不含 PDF 解析、建索引和模型启动；16 题 P95 易受单题波动影响，不是稳定性能值。样本是已见开发集，不是盲测；不能据此声称生成答案、拒答或生产质量提升。没有运行 LLM rerank、生成、Reflect，也没有计算 token 成本或答案正确率。临时数据库、BGE 向量和失败的首轮索引副本保留在 `.tmp/`，不提交。
+
+复现先用具备 PyMuPDF 的环境建隔离索引，再用具备 sentence-transformers 的本地环境执行评估；模型下载关闭：
+
+```powershell
+$env:HF_HUB_OFFLINE = '1'
+$env:TRANSFORMERS_OFFLINE = '1'
+python scripts/evaluate_pt_public_bge_ablation.py --work-dir .tmp/pt-bge-public-<run-id> --output evals/pt7-pt8-pt10-pt11-bge-ablation-20261202.json --prepare-index-only
+python scripts/evaluate_pt_public_bge_ablation.py --work-dir .tmp/pt-bge-public-<run-id> --output evals/pt7-pt8-pt10-pt11-bge-ablation-20261202.json --evaluate-existing-index
+python -m pytest -q -p no:cacheprovider tests/test_public_bge_ablation_contract.py
+```
+
+详细聚合、来源 manifest/gold 哈希与样本边界见[机器可读 BGE 报告](../../evals/pt7-pt8-pt10-pt11-bge-ablation-20261202.json)。

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "dataset_role": "public_development_diagnostic",
+  "created_at_utc": "2026-12-02T07:15:33Z",
+  "source_groups": [
+    "pt7",
+    "pt8",
+    "pt10",
+    "pt11"
+  ],
+  "question_counts_by_group": {
+    "pt7": 5,
+    "pt8": 3,
+    "pt10": 4,
+    "pt11": 4
+  },
+  "answerable_question_count": 16,
+  "public_pdf_count": 12,
+  "public_source_manifest_sha256": {
+    "pt7": "8850a682195d2860c4a4026fc8e24bf1358dae3c89789ed9ea220ca55ba8ef3d",
+    "pt8": "caf7f4987381357d6d4ce118e712949e0008179546cbe7a3f18932482201527d",
+    "pt10": "0aa00e77319684fa2136b3fd32bff82cfd08553c248364608a09b117494ad3fa",
+    "pt11": "739c675fc3ae80635540a2a1951985ad05d74e04774890290c44f16b11e4c50a"
+  },
+  "public_gold_sha256_local_only": {
+    "pt7": "1988b33fafe7817277fa54ab1bbf240b159dd7d856f0ee1efa76f2216ee2463d",
+    "pt8": "9a4aa48523bf01f9fb12b9a514ebeffc41f69f49cf583c768f59f695834c30dd",
+    "pt10": "a5fa387dc80a977241c7e05fc697d7154134c608058368389a0f565c7b3d5a3f",
+    "pt11": "6a5808b12a021d8ee382a9d035fe846ed9ab5f99451281985919222cd06d49b7"
+  },
+  "retrieval_modes": [
+    "bm25",
+    "bge",
+    "hybrid_bge"
+  ],
+  "variants": {
+    "bm25": {
+      "questions": 16,
+      "gold_page_slots": 20,
+      "page_recall_at_5": 0.55,
+      "page_recall_at_10": 0.65,
+      "gold_phrase_chunk_slots": 20,
+      "phrase_chunk_recall_at_5": 0.4,
+      "phrase_chunk_recall_at_10": 0.5,
+      "mean_latency_ms": 78.578,
+      "p95_latency_ms": 120.68
+    },
+    "bge": {
+      "questions": 16,
+      "gold_page_slots": 20,
+      "page_recall_at_5": 0.55,
+      "page_recall_at_10": 0.65,
+      "gold_phrase_chunk_slots": 20,
+      "phrase_chunk_recall_at_5": 0.3,
+      "phrase_chunk_recall_at_10": 0.45,
+      "mean_latency_ms": 181.32,
+      "p95_latency_ms": 515.071
+    },
+    "hybrid_bge": {
+      "questions": 16,
+      "gold_page_slots": 20,
+      "page_recall_at_5": 0.65,
+      "page_recall_at_10": 0.65,
+      "gold_phrase_chunk_slots": 20,
+      "phrase_chunk_recall_at_5": 0.5,
+      "phrase_chunk_recall_at_10": 0.55,
+      "mean_latency_ms": 238.803,
+      "p95_latency_ms": 353.73
+    }
+  },
+  "latency_scope": "warm retrieval calls after index construction and local model load; excludes PDF parsing and index/model startup",
+  "external_model_calls": 0,
+  "local_embedding_model": "BAAI/bge-small-zh-v1.5",
+  "local_embedding_model_revision": "7999e1d3359715c523056ef9478215996d62a620",
+  "answer_correctness_evaluated": false,
+  "unanswerable_refusal_evaluated": false,
+  "not_measured": [
+    "LLM reranker, generation, Reflect, token cost, and external-model latency",
+    "answer correctness and unanswerable refusal; this is retrieval-only"
+  ],
+  "limitations": [
+    "仅 16 道已见公开开发题，不是盲测，不外推到 50 题或生产语料。",
+    "Recall 仅衡量 gold 页槽与 gold 短语 chunk 覆盖，不等于答案正确率。",
+    "BGE 在本机 CPU 离线运行；延迟不含部署、网络或生成端。",
+    "检索延迟在索引建成且本地模型加载后测量，不含 PDF 解析、建索引和模型启动。",
+    "报告不包含题面、gold 引文、文档文本或本机绝对路径。"
+  ]
+}
