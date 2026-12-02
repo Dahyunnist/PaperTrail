@@ -77,3 +77,8 @@ BM25、dense、RRF 各 3 题：Recall@5/10 均 1.000；answerable retrieval accu
 ### 合成排序坏例闭环（2026-12-01）
 
 扩展 BM25 与 RRF 曾以“同分时保留合并字典插入顺序”排序，结果会随检索来源的输入顺序变化。新增两个纯内存夹具：扩展 BM25 构造两组不同 rank 组合、总分相同的 chunk；RRF 用相同权重构造交叉 rank 同分。修复后均以分数降序、`chunk_id` 升序打破同分。执行 `tests/test_pt2_synthetic_retrieval.py`：**7 passed**。本地合成输入只验证并列排序确定性，不是 P14 文献坏例，也不证明检索质量提升；未读 PDF、gold 或索引，未调用模型。
+## 全量离线测试复核（2026-12-02）
+
+使用项目 `.venv` 执行 `python -m pytest -q -p no:cacheprovider --deselect=tests/test_gold.py::test_gold_schema_and_manual_pdf_quotes`：**365 passed，1 deselected，0 failed，92.37 秒**。唯一排除项单独保持红色：未排除时 `tests/test_gold.py::test_gold_schema_and_manual_pdf_quotes` 因找不到本地私人来源 `06_Snoke2018_General_and_Specific_Utility_Measures.pdf` 失败；没有改测试、全局 skip 或读取该 PDF。
+
+公开开发检索消融结果引用已提交摘要：30 篇/50 题，BM25/BGE/RRF 与向量模式结果见 `docs/learning/pt-retrieval-ablation-20261202.md`。这些是开发集检索指标，不是答案或拒答准确率。模型生成、LLM rerank/Reflect 需新预算与授权核验；PT-1 仍需第二名独立标注者，双标 gold 保持 pending。未调用模型。
