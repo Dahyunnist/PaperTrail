@@ -56,3 +56,9 @@ Recall 为目标 PDF 页的微平均召回；MRR 按去重后的物理页排名�
 ## 冻结输入复核（2026-11-14）
 
 重新运行公开许可登记校验与 `papertrail.gold` 原文验证：登记通过，6 题、6 条引文通过。gold SHA-256 为 `695dd992dd13cd091c9aa384cac97fb8e68c1d962075a3bb70ea6c6eda93584d`，与 `evals/pt5-public-retrieval-summary-20261023.json` 一致；manifest SHA-256 为 `336f62f6f69b4aa79586323fceeaf6b9e518692ea25bd002285ce5dd44a979e9`。本次只验收冻结公开输入和已存检索摘要，没有重建 `.local` 索引或重跑检索。该组仍是 3 篇论文的开发诊断，不是独立 holdout；PT-1 真实双人 gold 仍为 0/40，等待人工数据。
+
+## 上传索引任务状态联动（2026-12-03）
+
+用合成 `user_uploads` 工作区表复现索引任务成功后上传仍被标成 `needs_attention`。原因是 worker 查询不存在的 `uploads` 表，因而拿不到上传 SHA，无法关联已索引版本。现在 `_upload_row` 查询工作区实际使用的 `user_uploads` 表；原测试改用真实工作区 schema，不再手造旧表，并验证成功任务把上传标为 `indexed` 且保存版本 ID。
+
+首次回归按预期失败：状态为 `needs_attention` 而非 `indexed`。修复后运行 `tests/test_jobs.py tests/test_s5_web.py -k "upload or job" -q -p no:cacheprovider`：**8 passed，7 deselected**。仅用测试临时合成数据；未读原始 PDF、gold、人工标注数据，未发模型请求。该项验证本地应用状态联动，不替代多进程部署或并发压力测试。

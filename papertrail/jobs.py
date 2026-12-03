@@ -157,7 +157,7 @@ def _upload_row(database: Path, upload_id: str) -> dict[str, Any] | None:
     # Upload schemas are owned by workspace; query only after it initialized the table.
     with _connect(database) as conn:
         try:
-            row = conn.execute("SELECT sha256 FROM uploads WHERE upload_id=?", (upload_id,)).fetchone()
+            row = conn.execute("SELECT sha256 FROM user_uploads WHERE upload_id=?", (upload_id,)).fetchone()
         except sqlite3.OperationalError:
             return None
     return dict(row) if row else None

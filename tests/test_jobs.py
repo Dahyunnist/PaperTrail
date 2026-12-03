@@ -21,17 +21,21 @@ class _StopWhenIdle:
 
 
 def test_recovered_upload_job_keeps_retry_inputs_until_terminal_state(tmp_path, monkeypatch):
+    from papertrail.workspace import list_uploads, register_upload
+
     database = tmp_path / "library.sqlite3"
     sources = tmp_path / "sources.yaml"
     selection = tmp_path / "selection.jsonl"
     sources.write_text("synthetic sources", encoding="utf-8")
     selection.write_text("synthetic selection", encoding="utf-8")
+    stored_upload = tmp_path / "uploads" / "synthetic.pdf"
+    stored_upload.parent.mkdir()
+    stored_upload.write_bytes(b"synthetic upload bytes")
+    register_upload(database, "upload-1", "a" * 64, "synthetic.pdf", stored_upload)
     monkeypatch.setattr(jobs, "_wake", lambda _database: None)
     job_id = jobs.enqueue_index(database, sources, selection, upload_id="upload-1")
     with jobs._connect(database) as conn:
         conn.execute("UPDATE index_jobs SET state='running',attempts=1 WHERE job_id=?", (job_id,))
-        conn.execute("CREATE TABLE uploads(upload_id TEXT PRIMARY KEY,sha256 TEXT NOT NULL)")
-        conn.execute("INSERT INTO uploads VALUES('upload-1',?)", ("a" * 64,))
 
     attempts = []
 
@@ -43,12 +47,8 @@ def test_recovered_upload_job_keeps_retry_inputs_until_terminal_state(tmp_path, 
         return {"issues": []}
 
     import papertrail.s1_index as indexer
-    import papertrail.workspace as workspace
     monkeypatch.setattr(indexer, "index_selection", index_selection)
     monkeypatch.setattr(indexer, "inspect_document", lambda *_args: {"version_id": "version-1"})
-    upload_updates = []
-    monkeypatch.setattr(workspace, "update_upload",
-                        lambda *_args: upload_updates.append(_args[2:]))
 
     with pytest.raises(_StopWorker):
         jobs._run(database, _StopWhenIdle())
@@ -56,7 +56,9 @@ def test_recovered_upload_job_keeps_retry_inputs_until_terminal_state(tmp_path, 
     job = jobs.get_job(database, job_id)
     assert job["state"] == "succeeded"
     assert attempts == [(True, True), (True, True)]
-    assert upload_updates and upload_updates[-1][0] == "indexed"
+    upload = list_uploads(database)[0]
+    assert upload["state"] == "indexed"
+    assert upload["version_id"] == "version-1"
     assert not sources.exists()
     assert not selection.exists()
 
