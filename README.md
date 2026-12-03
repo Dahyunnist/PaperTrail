@@ -36,6 +36,10 @@ PT-3 两题 synthetic-only 四臂复现命令：`.\.venv\Scripts\python.exe scri
 
 15 题真实模型四臂预检发现 API 峰值输出价已变，已修正预算预留；当前 15×4×16 次调用最坏预留 `$5.80608`，超本轮 `¥5` 上限，且 master 账本仍 blocked。本轮无余额或推理请求。来源许可、隐私边界和复现测试见[模型评测预检](docs/learning/pt-model-four-arm-preflight-2026-12-03.md)。
 
+2026-12-03 按单人 Agent 核验冻结 CC BY 4.0 开发子集：15 题、12 份 PDF、13 道可答、2 道预期拒答。16 条证据短引均匹配登记 PDF 页，来源/页码/引文错误 0；答案语义未重新裁决。BM25/BGE/RRF 页 Recall@5 为 56.25%/62.50%/62.50%，短语块 Recall@5 为 37.50%/31.25%/50.00%。这只测检索，不测回答或拒答。四臂中的真实 LLM rerank、生成和 Reflect 仍 `not_measured`；预算账本 blocked，模型调用 0。报告及复现步骤见[单人核验记录](docs/learning/pt-single-person-public-dev-2026-12-03.md)。
+
+预算重算：当前峰值 `$0.006048/请求`，每题四臂最多 64 次请求，即 `$0.387072/题`；一答一拒的最小组合为 `$0.774144`，高于项目 `$0.50` 硬 cap。账本可用额 `$0` 且状态 blocked；可运行模型题数为 0。
+
 问答 Reflect 可用 `papertrail ask --no-reflect` 独立关闭，不改变 `--mode` 的 rerank 选择。真实模型 rerank 与 Reflect 指标均为 `not_measured`；fake-provider 合成路径只验证策略合同。
 
 默认只读扫描 `configs/sources.example.yaml` 指定的目录。扫描只计算哈希与 PDF 页级文本统计，不复制或改写源文件。请先检查并按本机路径调整配置，再运行：

@@ -105,6 +105,25 @@ def _targets(rows: list[dict[str, Any]], evidence: list[dict[str, Any]], k: int)
     return page_hits, phrase_hits
 
 
+def _select_questions(group_items: dict[str, list[dict[str, Any]]],
+                      question_ids: list[str] | None) -> tuple[dict[str, list[dict[str, Any]]], list[dict[str, Any]]]:
+    if question_ids is None:
+        selected = {group: list(items) for group, items in group_items.items()}
+    else:
+        if not question_ids or len(question_ids) != len(set(question_ids)):
+            raise ValueError("question selection must be non-empty and unique")
+        by_id = {item["id"]: (group, item)
+                 for group, items in group_items.items() for item in items}
+        if set(question_ids) - set(by_id):
+            raise ValueError("question selection contains unknown IDs")
+        selected = {group: [] for group in group_items}
+        for question_id in question_ids:
+            group, item = by_id[question_id]
+            selected[group].append(item)
+    flattened = [item for items in selected.values() for item in items]
+    return selected, flattened
+
+
 def prepare_public_index(database_dir: Path, groups: tuple[str, ...] = GROUPS,
                          *, allow_exposed: bool = False) -> dict[str, Any]:
     if database_dir.exists():
@@ -136,7 +155,8 @@ def prepare_public_index(database_dir: Path, groups: tuple[str, ...] = GROUPS,
 
 
 def run(database_dir: Path, output: Path, prepare_index: bool = True,
-        groups: tuple[str, ...] = GROUPS, *, allow_exposed: bool = False) -> dict[str, Any]:
+        groups: tuple[str, ...] = GROUPS, *, allow_exposed: bool = False,
+        question_ids: list[str] | None = None) -> dict[str, Any]:
     if prepare_index:
         prepare_public_index(database_dir, groups, allow_exposed=allow_exposed)
     database = database_dir / "public-development.sqlite3"
@@ -161,6 +181,8 @@ def run(database_dir: Path, output: Path, prepare_index: bool = True,
         if len(items) != manifest.get("question_count"):
             raise ValueError(f"{group} question count does not match the registered manifest")
         group_items[group] = items
+
+    group_items, selected_items = _select_questions(group_items, question_ids)
 
     accum: dict[str, dict[str, Any]] = {
         mode: {"gold_pages": 0, "page_hits_at_5": 0, "page_hits_at_10": 0,
@@ -218,6 +240,14 @@ def run(database_dir: Path, output: Path, prepare_index: bool = True,
         "source_groups": list(groups),
         "answerable_question_counts_by_group": group_counts,
         "unanswerable_question_counts_by_group": unanswerable_counts,
+        "selected_question_count": len(selected_items),
+        "selected_question_ids_sha256": hashlib.sha256(
+            "\n".join(sorted(item["id"] for item in selected_items)).encode("utf-8")
+        ).hexdigest(),
+        "selected_gold_sha256_local_only": hashlib.sha256(json.dumps(
+            sorted(selected_items, key=lambda item: item["id"]), ensure_ascii=False,
+            sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")).hexdigest(),
         "total_question_count": sum(group_counts.values()) + sum(unanswerable_counts.values()),
         "answerable_question_count": sum(group_counts.values()),
         "public_pdf_count": len(selected),
@@ -260,6 +290,8 @@ def main() -> None:
                         help="Evaluate an existing isolated public-only index")
     parser.add_argument("--full-public-50-diagnostic", action="store_true",
                         help="Use PT5–PT14, including exposed PT6/PT9/PT12 holdouts; diagnostic only")
+    parser.add_argument("--question-ids", nargs="+",
+                        help="Optional fixed question-ID subset; gold stays local")
     args = parser.parse_args()
     work_dir = args.work_dir if args.work_dir.is_absolute() else ROOT / args.work_dir
     output = args.output if args.output.is_absolute() else ROOT / args.output
@@ -278,7 +310,8 @@ def main() -> None:
                          ensure_ascii=False, indent=2))
         return
     result = run(work_dir, output, prepare_index=not args.evaluate_existing_index,
-                 groups=groups, allow_exposed=allow_exposed)
+                 groups=groups, allow_exposed=allow_exposed,
+                 question_ids=args.question_ids)
     print(json.dumps({"output": output.relative_to(ROOT.resolve()).as_posix(),
                       "answerable_question_count": result["answerable_question_count"],
                       "variants": result["variants"],

@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "dataset_role": "public_development_diagnostic",
+  "created_at_utc": "2026-12-03T05:13:42Z",
+  "source_groups": [
+    "pt7",
+    "pt8",
+    "pt10",
+    "pt11"
+  ],
+  "answerable_question_counts_by_group": {
+    "pt7": 5,
+    "pt8": 3,
+    "pt10": 4,
+    "pt11": 1
+  },
+  "unanswerable_question_counts_by_group": {
+    "pt7": 1,
+    "pt8": 1,
+    "pt10": 0,
+    "pt11": 0
+  },
+  "selected_question_count": 15,
+  "selected_question_ids_sha256": "4debf4b1c353238f1babbe1e2dd156111ed52d1c31c223ae2dde9e4194ebd8af",
+  "selected_gold_sha256_local_only": "872ca2945196655e27457b098c125e5f63a7db54d9886720fbc92242285c7c1b",
+  "total_question_count": 15,
+  "answerable_question_count": 13,
+  "public_pdf_count": 12,
+  "public_source_manifest_sha256": {
+    "pt7": "8850a682195d2860c4a4026fc8e24bf1358dae3c89789ed9ea220ca55ba8ef3d",
+    "pt8": "caf7f4987381357d6d4ce118e712949e0008179546cbe7a3f18932482201527d",
+    "pt10": "0aa00e77319684fa2136b3fd32bff82cfd08553c248364608a09b117494ad3fa",
+    "pt11": "739c675fc3ae80635540a2a1951985ad05d74e04774890290c44f16b11e4c50a"
+  },
+  "public_gold_sha256_local_only": {
+    "pt7": "1988b33fafe7817277fa54ab1bbf240b159dd7d856f0ee1efa76f2216ee2463d",
+    "pt8": "9a4aa48523bf01f9fb12b9a514ebeffc41f69f49cf583c768f59f695834c30dd",
+    "pt10": "a5fa387dc80a977241c7e05fc697d7154134c608058368389a0f565c7b3d5a3f",
+    "pt11": "6a5808b12a021d8ee382a9d035fe846ed9ab5f99451281985919222cd06d49b7"
+  },
+  "retrieval_modes": [
+    "bm25",
+    "bge",
+    "hybrid_bge"
+  ],
+  "variants": {
+    "bm25": {
+      "questions": 13,
+      "gold_page_slots": 16,
+      "page_recall_at_5": 0.5625,
+      "page_recall_at_10": 0.625,
+      "gold_phrase_chunk_slots": 16,
+      "phrase_chunk_recall_at_5": 0.375,
+      "phrase_chunk_recall_at_10": 0.5,
+      "mean_latency_ms": 90.203,
+      "p95_latency_ms": 155.737
+    },
+    "bge": {
+      "questions": 13,
+      "gold_page_slots": 16,
+      "page_recall_at_5": 0.625,
+      "page_recall_at_10": 0.6875,
+      "gold_phrase_chunk_slots": 16,
+      "phrase_chunk_recall_at_5": 0.3125,
+      "phrase_chunk_recall_at_10": 0.4375,
+      "mean_latency_ms": 192.154,
+      "p95_latency_ms": 531.566
+    },
+    "hybrid_bge": {
+      "questions": 13,
+      "gold_page_slots": 16,
+      "page_recall_at_5": 0.625,
+      "page_recall_at_10": 0.625,
+      "gold_phrase_chunk_slots": 16,
+      "phrase_chunk_recall_at_5": 0.5,
+      "phrase_chunk_recall_at_10": 0.5625,
+      "mean_latency_ms": 250.479,
+      "p95_latency_ms": 294.749
+    }
+  },
+  "latency_scope": "warm retrieval calls after index construction and local model load; excludes PDF parsing and index/model startup",
+  "external_model_calls": 0,
+  "local_embedding_model": "BAAI/bge-small-zh-v1.5",
+  "local_embedding_model_revision": "7999e1d3359715c523056ef9478215996d62a620",
+  "answer_correctness_evaluated": false,
+  "unanswerable_refusal_evaluated": false,
+  "not_measured": [
+    "LLM reranker, generation, Reflect, token cost, and external-model latency",
+    "answer correctness and unanswerable refusal; this is retrieval-only"
+  ],
+  "limitations": [
+    "仅 16 道已见公开开发题，不是盲测，不外推到 50 题或生产语料。",
+    "Recall 仅衡量 gold 页槽与 gold 短语 chunk 覆盖，不等于答案正确率。",
+    "BGE 在本机 CPU 离线运行；延迟不含部署、网络或生成端。",
+    "检索延迟在索引建成且本地模型加载后测量，不含 PDF 解析、建索引和模型启动。",
+    "报告不包含题面、gold 引文、文档文本或本机绝对路径。"
+  ],
+  "single_agent_review": {
+    "reviewer_count": 1,
+    "reviewer_identity": "single Agent reviewer",
+    "scope": "manifest/PDF SHA, page range, registered evidence quote exact-page match, answer field shape/non-empty check, and abstain/evidence consistency",
+    "verified_public_pdf_count": 12,
+    "verified_question_count": 15,
+    "answerable_question_count": 13,
+    "unanswerable_question_count": 2,
+    "verified_evidence_span_count": 16,
+    "evidence_span_failures": 0,
+    "answer_semantic_correctness": "not_independently_rejudged",
+    "gold_content_exported": false
+  },
+  "synthetic_only": false,
+  "public_license": "CC BY 4.0",
+  "evaluation_scope": "public development retrieval-only; exposed questions; no end-to-end answer or refusal evaluation",
+  "unanswerable_question_count": 2,
+  "model_run_gate": {
+    "ledger_status": "blocked",
+    "ledger_spendable_balance_usd": 0.0,
+    "project_cap_usd": 0.5,
+    "user_run_cap_cny": 5,
+    "reserve_per_request_usd": 0.006048,
+    "max_requests_per_arm_per_question": 16,
+    "four_arm_reserve_per_question_usd": 0.387072,
+    "minimum_answerable_plus_refusal_reserve_usd": 0.774144,
+    "maximum_model_questions_allowed": 0,
+    "balance_endpoint_called": false,
+    "inference_calls": 0
+  }
+}

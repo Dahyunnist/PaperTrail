@@ -1,11 +1,17 @@
 import hashlib
 import json
 import re
+from pathlib import Path
+
+import fitz
+
+from papertrail.gold import _normalize_excerpt
 
 from scripts.evaluate_pt_public_bge_ablation import (
     PUBLIC_50_GROUPS,
     ROOT,
     _public_inputs,
+    _select_questions,
     _targets,
     percentile95,
 )
@@ -59,6 +65,74 @@ def test_50_question_report_keeps_exposed_sample_boundary_and_aggregate_only():
     assert '"text":' not in serialized
 
 
+def test_single_agent_15_question_report_is_frozen_and_retrieval_only():
+    report_path = ROOT / "evals/pt-single-person-public-dev-2026-12-03.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["public_license"] == "CC BY 4.0"
+    assert report["total_question_count"] == 15
+    assert report["answerable_question_count"] == 13
+    assert report["unanswerable_question_count"] == 2
+    assert report["selected_question_ids_sha256"] == (
+        "4debf4b1c353238f1babbe1e2dd156111ed52d1c31c223ae2dde9e4194ebd8af"
+    )
+    assert report["single_agent_review"]["reviewer_count"] == 1
+    assert report["single_agent_review"]["verified_public_pdf_count"] == 12
+    assert report["single_agent_review"]["verified_evidence_span_count"] == 16
+    assert report["single_agent_review"]["evidence_span_failures"] == 0
+    assert report["single_agent_review"]["answer_semantic_correctness"] == "not_independently_rejudged"
+    assert report["answer_correctness_evaluated"] is False
+    assert report["unanswerable_refusal_evaluated"] is False
+    assert report["external_model_calls"] == 0
+    assert set(report["retrieval_modes"]) == {"bm25", "bge", "hybrid_bge"}
+    serialized = report_path.read_text(encoding="utf-8")
+    assert str(ROOT) not in serialized
+    for forbidden_key in ('"question":', '"expected_answer":', '"quote":', '"text":'):
+        assert forbidden_key not in serialized
+
+
+def test_single_agent_subset_source_pages_and_quotes_match_registered_pdfs():
+    selected_ids = {
+        "PT7-01", "PT7-02", "PT7-03", "PT7-04", "PT7-05", "PT7-06",
+        "PT8-01", "PT8-02", "PT8-03", "PT8-04",
+        "PT10-01", "PT10-02", "PT10-03", "PT10-04", "PT11-01",
+    }
+    checked = 0
+    found_ids = set()
+    for group in ("pt7", "pt8", "pt10", "pt11"):
+        manifest_path = ROOT / "evals" / f"{group}-public-source-manifest-20261023.json"
+        manifest_bytes = manifest_path.read_bytes()
+        manifest = json.loads(manifest_bytes.decode("utf-8-sig"))
+        assert manifest["license"] == "CC BY 4.0"
+        assert manifest["dataset_role"] == "development"
+        gold_path = ROOT / manifest["gold_file"]
+        gold_bytes = gold_path.read_bytes()
+        assert hashlib.sha256(gold_bytes).hexdigest() == manifest["gold_sha256"]
+        source_by_name = {Path(source["local_pdf"]).name: source for source in manifest["sources"]}
+        rows = [json.loads(line) for line in gold_bytes.decode("utf-8-sig").splitlines()
+                if line.strip()]
+        for row in rows:
+            if row["id"] not in selected_ids:
+                continue
+            found_ids.add(row["id"])
+            assert type(row["abstain"]) is bool
+            assert row["abstain"] is (not bool(row["evidence"]))
+            if not row["abstain"]:
+                assert isinstance(row.get("expected_answer"), str) and row["expected_answer"].strip()
+            for span in row["evidence"]:
+                source = source_by_name[span["file_name"]]
+                pdf_path = ROOT / source["local_pdf"]
+                assert hashlib.sha256(pdf_path.read_bytes()).hexdigest() == source["local_pdf_sha256"]
+                assert span["sha256"] == source["local_pdf_sha256"]
+                with fitz.open(pdf_path) as document:
+                    page = span["pdf_page"]
+                    assert type(page) is int and 1 <= page <= len(document)
+                    page_text = document[page - 1].get_text()
+                assert _normalize_excerpt(span["quote"]) in _normalize_excerpt(page_text)
+                checked += 1
+    assert found_ids == selected_ids
+    assert checked == 16
+
+
 def test_page_and_phrase_slots_are_scored_separately():
     rows = [
         {"sha256": "a", "pdf_page": 2, "text": "gold phrase appears here"},
@@ -77,6 +151,25 @@ def test_page_and_phrase_slots_are_scored_separately():
 def test_p95_uses_nearest_rank():
     assert percentile95([1.0, 2.0, 3.0, 4.0]) == 4.0
     assert percentile95([]) == 0.0
+
+
+def test_question_subset_selection_is_exact_and_rejects_bad_ids():
+    groups = {
+        "pt7": [{"id": "PT7-01"}, {"id": "PT7-06"}],
+        "pt8": [{"id": "PT8-01"}],
+    }
+    selected, flattened = _select_questions(groups, ["PT8-01", "PT7-06"])
+    assert [row["id"] for row in flattened] == ["PT7-06", "PT8-01"]
+    assert selected["pt7"] == [{"id": "PT7-06"}]
+    assert selected["pt8"] == [{"id": "PT8-01"}]
+
+    for invalid in ([], ["PT7-01", "PT7-01"], ["NOT-A-QUESTION"]):
+        try:
+            _select_questions(groups, invalid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"invalid question selection accepted: {invalid}")
 
 
 def test_public_50_report_is_bound_to_current_jsonl_gold_and_manifest():
