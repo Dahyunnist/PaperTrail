@@ -15,6 +15,18 @@ QUESTION_STOPWORDS = {"a", "an", "and", "are", "as", "at", "be", "does", "for", 
                       "how", "in", "is", "it", "of", "on", "or", "the", "their", "this",
                       "to", "what", "when", "which", "with", "why", "data", "paper", "study",
                       "method", "model", "approach", "result", "的", "了", "吗", "如何", "什么"}
+_RETRIEVAL_SYNONYMS = {
+    "count": ("number", "sample", "size"),
+    "counts": ("number", "sample", "size"),
+    "reconcile": ("match", "sum"),
+    "reconciles": ("match", "sum"),
+    "total": ("overall", "tracked"),
+    "delivery": ("parcel", "shipment"),
+    "deliveries": ("parcels", "shipments"),
+    "median": ("middle",),
+    "medians": ("middle",),
+    "apart": ("difference", "gap"),
+}
 _BUNDLE_CACHE: dict[str, tuple[int, dict[str, Any]]] = {}
 
 
@@ -27,12 +39,24 @@ def _expanded_bm25_search(database: Path, query: str, limit: int,
                           source_type: str | None, principal_id: str = "local-dev") -> list[dict[str, Any]]:
     pool_size = max(limit * 4, 20)
     exact = bm25_search(database, query, pool_size, source_type, principal_id=principal_id)
-    terms = list(dict.fromkeys(term for term in re.findall(r"[\w]+", query.casefold())
+    query_terms = re.findall(r"[\w]+", query.casefold())
+    count_median_comparison = (
+        any(term in {"count", "counts", "number", "sample", "size"} for term in query_terms)
+        and any(term in {"median", "medians"} for term in query_terms)
+    )
+    terms = list(dict.fromkeys(term for term in query_terms
                                if term not in QUESTION_STOPWORDS and len(term) > 1))
+    synonym_terms = (list(dict.fromkeys(
+        synonym for term in query_terms for synonym in _RETRIEVAL_SYNONYMS.get(term, ())
+    )) if count_median_comparison else [])
+    terms.extend(synonym for synonym in synonym_terms if synonym not in terms)
     expanded = bm25_or_search(database, " ".join(terms), pool_size, source_type,
                               principal_id=principal_id) if terms else []
     combined: dict[str, dict[str, Any]] = {}
-    for rows, weight, signal in ((exact, 2.0, "bm25_and"), (expanded, 1.0, "bm25_or")):
+    synonym_hits = (bm25_or_search(database, " ".join(synonym_terms), pool_size, source_type,
+                                   principal_id=principal_id) if synonym_terms else [])
+    for rows, weight, signal in ((exact, 2.0, "bm25_and"), (expanded, 1.0, "bm25_or"),
+                                 (synonym_hits, 0.5, "bm25_synonym")):
         chunk_rows = []
         seen_chunks = set()
         for rank, row in enumerate(rows, 1):

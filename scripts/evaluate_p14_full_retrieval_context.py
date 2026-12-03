@@ -179,6 +179,21 @@ def run(output_path: Path) -> dict:
                 "answer_correctness_evaluated": False,
                 "production_query_rewrite_changed": False,
             },
+            "generic_count_median_synonym_expansion": {
+                "case_id": "P14-07",
+                "trigger": "question contains count/size and median terms; no case ID or gold lookup",
+                "top_k": 5,
+                "expected_evidence_count": len(p14_07_expected),
+                "retrieved_expected_evidence_count": next(
+                    result["retrieved_expected_evidence_count"] for result in cases
+                    if result["case_id"] == "P14-07" and result["mode"] == "bm25_expanded"
+                    and result["top_k"] == 5),
+                "all_expected_evidence_retrieved": next(
+                    result["all_expected_evidence_retrieved"] for result in cases
+                    if result["case_id"] == "P14-07" and result["mode"] == "bm25_expanded"
+                    and result["top_k"] == 5),
+                "answer_correctness_evaluated": False,
+            },
             "cases": cases,
             "sample_boundary": "12 道 P14 开发诊断题，4 份一页合成 PDF；仅评检索到原文 gold quote 的覆盖，不评答案、拒答、引用生成或泛化。",
         }

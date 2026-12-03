@@ -45,6 +45,24 @@ class P14FullRetrievalContextTests(unittest.TestCase):
             "study-a.pdf", "study-b.pdf", "study-c.pdf", "study-d.pdf"
         })
 
+    def test_expanded_bm25_adds_general_synonyms_and_repairs_p14_07_recall(self):
+        from papertrail.retrieval import _RETRIEVAL_SYNONYMS
+
+        self.assertEqual(_RETRIEVAL_SYNONYMS["counts"], ("number", "sample", "size"))
+        self.assertNotIn("P14-07", repr(_RETRIEVAL_SYNONYMS))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            report = runner.run(Path(temp_dir) / "p14-retrieval.json")
+
+        expanded = next(case for case in report["cases"]
+                        if case["case_id"] == "P14-07"
+                        and case["mode"] == "bm25_expanded" and case["top_k"] == 5)
+        self.assertEqual(expanded["retrieved_expected_evidence_count"], 3)
+        self.assertTrue(expanded["all_expected_evidence_retrieved"])
+        self.assertFalse(expanded["answer_correctness_evaluated"])
+        summary = report["metrics"]["bm25_expanded@5"]
+        self.assertEqual(summary["answerable_evidence_recall"], 0.894737)
+        self.assertEqual(summary["all_expected_evidence_retrieved"], 7)
+
     def test_report_is_retrieval_only_and_does_not_copy_gold_answers_or_quotes(self):
         fake_hits = [{"sha256": "a" * 64, "pdf_page": 1,
                       "text": "synthetic retrieved text", "chunk_id": "chunk-1"}]
