@@ -26,3 +26,9 @@
 D:\Anaconda3\envs\NN\python.exe -m pytest tests\test_synthetic_eval_safety.py -q -p no:cacheprovider
 D:\Anaconda3\envs\NN\python.exe scripts\run_pt3_synthetic_model_eval.py --preflight-only
 ```
+
+## 2026-12-03 峰值价格校准
+
+复核 DeepSeek 官方当前价格页，`deepseek-flash` 峰值未缓存输入为 `$0.30/M tokens`，输出为 `$3.96/M tokens`。预算闸此前仍用 `$1.32/M` 计算输出峰值，低估三倍。现更新 `_FLASH_PEAK_OUTPUT_PER_M`；单次零输入、800 输出 token 的峰值预留从 `$0.001056` 调为 `$0.003168`。6 题×4 臂×每轮最多 16 次调用的总峰值从 `$1.511424` 调为 `$2.322432`，仍超过 `$0.75` 项目上限。
+
+校验：`tests/test_s3.py::test_flash_peak_budget_reserves_current_output_rate` 与 `tests/test_synthetic_eval_safety.py::test_full_four_arm_peak_reserve_uses_all_per_turn_calls`。本次只校准预算公式；未请求余额、未发推理请求。官方价格：[DeepSeek Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/)。

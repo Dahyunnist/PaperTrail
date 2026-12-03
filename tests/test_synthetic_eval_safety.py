@@ -73,7 +73,7 @@ def test_preflight_reserves_within_project_cap_without_exposing_credentials():
 
 
 def test_full_four_arm_peak_reserve_uses_all_per_turn_calls():
-    assert full_run_reserve(6) == 1.511424
+    assert full_run_reserve(6) == 2.322432
 
 
 def test_over_cap_run_does_not_read_provider_balance(tmp_path, monkeypatch):

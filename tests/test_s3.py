@@ -14,7 +14,7 @@ from papertrail.s1_index import index_selection, open_database
 def test_flash_peak_budget_reserves_current_output_rate():
     from papertrail.local_llm import _max_request_cost
 
-    assert _max_request_cost(0) == 0.001056
+    assert _max_request_cost(0) == 0.003168
 
 
 def _make_pdf(path: Path) -> None:

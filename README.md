@@ -34,6 +34,8 @@ PT-3 两题 synthetic-only 四臂复现命令：`.\.venv\Scripts\python.exe scri
 
 方案四臂、四项指标和两条坏例的证据矩阵见[升级验收矩阵](docs/learning/pt-upgrade-acceptance-matrix-2026-12-03.md)：当前只有三题合成合同跑满四臂；16/50 题公开开发集均只跑三种检索臂；P14-01/P14-07 均未完成产品策略修改后的同题闭环。
 
+15 题真实模型四臂预检发现 API 峰值输出价已变，已修正预算预留；当前 15×4×16 次调用最坏预留 `$5.80608`，超本轮 `¥5` 上限，且 master 账本仍 blocked。本轮无余额或推理请求。来源许可、隐私边界和复现测试见[模型评测预检](docs/learning/pt-model-four-arm-preflight-2026-12-03.md)。
+
 问答 Reflect 可用 `papertrail ask --no-reflect` 独立关闭，不改变 `--mode` 的 rerank 选择。真实模型 rerank 与 Reflect 指标均为 `not_measured`；fake-provider 合成路径只验证策略合同。
 
 默认只读扫描 `configs/sources.example.yaml` 指定的目录。扫描只计算哈希与 PDF 页级文本统计，不复制或改写源文件。请先检查并按本机路径调整配置，再运行：
