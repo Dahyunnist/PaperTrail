@@ -30,6 +30,8 @@
 | P14-07 漏一条预期引文 | 原问题 top-5/top-10 均为 2/3；同题人工查询改写诊断为 3/3 | 查询改写未进入产品策略；没有策略提交后的同题复测 | **未闭环**；诊断不等于修复 |
 | synthetic 引用故障合同（补充证据） | 注入错页和伪造短引文，两者均被 SHA/page/quote verifier 拒绝 | 更正来源记录后通过；篡改 SHA 仍拒绝。测试：`test_synthetic_badcase_wrong_page_and_fabricated_quote_recover_after_correction` | 两条合成验证器边界通过；不是 P14 答案坏例，也未证明检索/生成策略修复 |
 
+2026-12-03 跟进复核未改功能或覆盖历史报告。P14-01 现存记录只有最终拒答状态、两条 claim 被拒和 `synthesis_or_review` 阶段，无法区分生成遗漏与审查误拒；无模型调用时不能验证端到端修复。P14-07 已有同题查询改写候选从 2/3 到 3/3，但记录明确 `production_query_rewrite_changed=false`；把这条见过题面的手工改写直接硬编码进通用策略会过拟合，不能作为可接受修复。本轮复跑上述两个合成引用故障测试：**1 passed**。因此 P14 两例仍未闭环；没有改产品策略，也没有新增或改写 gold。
+
 ## 后续门槛
 
 - 真实四臂：同一冻结题集接入 vector、BM25+BGE/RRF、真实 rerank、验证/拒答流程；当前真实 rerank 与生成/Reflect 未运行。
