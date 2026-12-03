@@ -339,6 +339,37 @@ def _screen_evidence(question: str, rows: list[dict[str, Any]], model: str) -> d
             "sufficient": result.get("sufficient") is True, "usage": result.get("_usage", {})}
 
 
+def _reflect_evidence(question: str, rows: list[dict[str, Any]], model: str,
+                      retrieve_fn: Any, limit: int, *, enabled: bool = True,
+                      screen_fn: Any = None) -> dict[str, Any]:
+    """Screen evidence and optionally run one focused retrieval as a separate Reflect arm."""
+    screen_fn = screen_fn or _screen_evidence
+    first = screen_fn(question, rows, model)
+    selected = {rows[index]["chunk_id"] for index in first["relevant_ids"]}
+    first["selected_chunk_ids"] = selected
+    first["reflect"] = {"enabled": enabled, "attempted": False,
+                         "focused_count": 0, "outcome": "sufficient" if first["sufficient"] else "insufficient"}
+    if not enabled or first["sufficient"] or not first["targeted_query"]:
+        return {"rows": rows, "screen": first, "usage": first["usage"]}
+
+    first["reflect"]["attempted"] = True
+    focused = retrieve_fn(question + " " + first["targeted_query"], limit)
+    known = {row["chunk_id"] for row in rows}
+    rows.extend(row for row in focused if row["chunk_id"] not in known)
+    first["reflect"]["focused_count"] = len(focused)
+    if not focused:
+        first["reflect"]["outcome"] = "no_results"
+        return {"rows": rows, "screen": first, "usage": first["usage"]}
+
+    second = screen_fn(question, focused, model)
+    first["usage"] = _add_usage(first["usage"], second["usage"])
+    selected.update(focused[index]["chunk_id"] for index in second["relevant_ids"])
+    first["selected_chunk_ids"] = selected
+    first["sufficient"] = second["sufficient"]
+    first["reflect"]["outcome"] = "sufficient" if second["sufficient"] else "still_insufficient"
+    return {"rows": rows, "screen": first, "usage": first["usage"]}
+
+
 def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
                       subquestions: list[str] | None = None) -> dict[str, Any]:
     subquestions = subquestions or [question]
@@ -559,7 +590,8 @@ def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
 
 def _ask(database: Path, question: str, conversation_id: str | None = None,
         limit: int = 5, mode: str = "bm25", generate: bool = True,
-        artifact: Path | None = None, principal_id: str = "local-dev") -> dict[str, Any]:
+        artifact: Path | None = None, principal_id: str = "local-dev",
+        reflect_enabled: bool = True) -> dict[str, Any]:
     question = question.strip()
     if not question:
         raise ValueError("问题不能为空")
@@ -651,24 +683,15 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
             screen_question = question
             if len(subquestions) > 1:
                 screen_question += " 子问题：" + "；".join(subquestions)
-            screen = _screen_evidence(screen_question, result_rows, model)
-            screen_usage = screen["usage"]
-            initially_selected = {result_rows[index]["chunk_id"]
-                                  for index in screen["relevant_ids"]}
-            screen["selected_chunk_ids"] = initially_selected
-            if not screen["sufficient"] and screen["targeted_query"]:
-                focused = retrieve(database, screen_question + " " + screen["targeted_query"], max(limit * 4, 12),
-                                   source_type="original_pdf", mode=search_mode, artifact=artifact,
-                                   principal_id=principal_id)
-                known = {row["chunk_id"] for row in result_rows}
-                result_rows.extend(row for row in focused if row["chunk_id"] not in known)
-                if focused:
-                    second = _screen_evidence(screen_question, focused, model)
-                    screen_usage = _add_usage(screen_usage, second["usage"])
-                    selected = set(initially_selected)
-                    selected.update(focused[index]["chunk_id"] for index in second["relevant_ids"])
-                    screen["selected_chunk_ids"] = selected
-                    screen["sufficient"] = second["sufficient"]
+            reflected = _reflect_evidence(
+                screen_question, result_rows, model,
+                lambda query, count: retrieve(database, query, count,
+                    source_type="original_pdf", mode=search_mode, artifact=artifact,
+                    principal_id=principal_id),
+                max(limit * 4, 12), enabled=reflect_enabled)
+            result_rows = reflected["rows"]
+            screen = reflected["screen"]
+            screen_usage = reflected["usage"]
             if len(subquestions) > 1:
                 selected_ids = set(screen.get("selected_chunk_ids", set()))
                 selected_ids.clear()
@@ -681,7 +704,7 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
                                 {"relevant_ids": [], "sufficient": False, "targeted_query": "", "usage": {}})
                     screen_usage = _add_usage(screen_usage, targeted["usage"])
                     relevant_ids = set(targeted["relevant_ids"])
-                    if not relevant_ids:
+                    if reflect_enabled and not relevant_ids:
                         focused = retrieve(database, subquestion, max(limit * 4, 12),
                                            source_type="original_pdf", mode=search_mode, artifact=artifact,
                                            principal_id=principal_id)
@@ -973,6 +996,8 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
             "unsupported_claims": unsupported_claim_count,
             "synthesis_error": synthesis_error,
             "completion_state": completion_state,
+            "reflect": (screen.get("reflect") if screen else
+                        {"enabled": reflect_enabled, "attempted": False, "outcome": "not_run"}),
             "refusal_stage": ("exact_serial_guard" if model and exact_serial_guard else
                               "retrieval" if model and not evidence and not result_rows else
                               "evidence_organization" if model and not evidence else
@@ -1026,6 +1051,8 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
     return {"conversation_id": conversation_id, "turn_id": turn_id, "question": question,
             "answer": answer, "status": status, "retrieval_mode": mode,
             "completion_state": completion_state,
+            "reflect": (screen.get("reflect") if screen else
+                        {"enabled": reflect_enabled, "attempted": False, "outcome": "not_run"}),
             "context_query": context_query, "claims": claims,
             "subquestions": subquestions,
             "coverage_complete": coverage_complete if coverage_assessed else None,
@@ -1039,13 +1066,15 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
 
 def ask(database: Path, question: str, conversation_id: str | None = None,
         limit: int = 5, mode: str = "bm25", generate: bool = True,
-        artifact: Path | None = None, principal_id: str = "local-dev") -> dict[str, Any]:
+        artifact: Path | None = None, principal_id: str = "local-dev",
+        reflect_enabled: bool = True) -> dict[str, Any]:
     from .trace import bind_trace, emit, reset_trace
     token = bind_trace()
     try:
         with model_turn_budget() as budget:
             try:
-                result = _ask(database, question, conversation_id, limit, mode, generate, artifact, principal_id)
+                result = _ask(database, question, conversation_id, limit, mode, generate, artifact,
+                              principal_id, reflect_enabled)
             except Exception:
                 if generate:
                     emit("generation.completed", status="failed")

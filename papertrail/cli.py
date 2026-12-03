@@ -54,6 +54,8 @@ def _parser() -> argparse.ArgumentParser:
     ask_parser.add_argument("--conversation-id")
     ask_parser.add_argument("--limit", type=int, default=5)
     ask_parser.add_argument("--mode", choices=retrieval_modes, default="bm25")
+    ask_parser.add_argument("--no-reflect", action="store_true",
+                            help="关闭证据不足后的定向二次检索；不影响检索模式或 rerank")
 
     history_parser = commands.add_parser("history", help="查看本地对话及其已核验证据")
     history_parser.add_argument("--db", type=Path, default=Path(".local/papertrail.sqlite3"))
@@ -149,7 +151,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "status":
             _print_json(database_summary(args.db))
         elif args.command == "ask":
-            _print_json(ask(args.db, args.question, args.conversation_id, args.limit, args.mode))
+            _print_json(ask(args.db, args.question, args.conversation_id, args.limit, args.mode,
+                            reflect_enabled=not args.no_reflect))
         elif args.command == "history":
             _print_json(conversation_history(args.db, args.conversation_id))
         elif args.command == "compare":

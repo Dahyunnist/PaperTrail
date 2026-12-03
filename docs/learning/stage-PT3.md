@@ -149,3 +149,9 @@ PT-2 的 provenance 门禁可将缺来源/版本/passage ID 的子问题槽标�
 # P14-like 合成坏例引用闭环（2026-12-02）
 
 P14 原报告没有逐题答案轨迹，不能据此复现真实 P14 bad-case。本回归改用测试内生成的单份 synthetic-only PDF，注入两种故障：错页指针、伪造短引文。修正来源记录后，同一 SHA/page/quote 校验通过；篡改 SHA 仍失败。`tests/test_pt3_citation_failure_paths.py::test_synthetic_badcase_wrong_page_and_fabricated_quote_recover_after_correction` 验证此合同。该测试只证明引用 provenance gate，不评估检索召回、语义支持、回答正确性或拒答质量；不代表真实 P14 两题已修复。可复现命令：`python -m pytest tests/test_pt3_citation_failure_paths.py::test_synthetic_badcase_wrong_page_and_fabricated_quote_recover_after_correction -q`。模型调用为 0。真实论文逐 claim 验收仍需 PT-1 双人标注；LLM rerank、生成与 Reflect 仍需新预算及授权核验。
+
+# Reflect 独立策略合同（2026-12-03）
+
+新增 `_reflect_evidence` seam 与 `ask(..., reflect_enabled=...)`，Reflect 开关只控制证据不足后的定向二次检索；检索 `mode`（含 rerank 模式）独立。CLI 可用 `papertrail ask --no-reflect` 关闭 Reflect。假筛选器测试覆盖初始证据充分、二次检索补足证据、二次检索无结果后保持不足；问答集成回归确认最后路径走 `abstained`，没有凭空生成 claim。未改证据或拒答门槛。
+
+验证命令：`python -m pytest tests/test_pt3_reflect_strategy.py tests/test_s3.py::test_qa_runs_one_focused_retrieval_when_screen_finds_gap tests/test_s3.py::test_qa_keeps_initial_evidence_when_focused_search_returns_nothing -q -p no:cacheprovider`。这是 fake-provider 与本地合成 PDF/索引合同测试，不调用模型；不代表真实模型质量。真实语料的 LLM rerank、Reflect、生成、拒答准确率和 token 指标保持 `not_measured`。
