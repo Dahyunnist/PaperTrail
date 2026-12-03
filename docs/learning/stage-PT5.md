@@ -64,3 +64,9 @@ Recall 为目标 PDF 页的微平均召回；MRR 按去重后的物理页排名�
 首次回归按预期失败：状态为 `needs_attention` 而非 `indexed`。修复后运行 `tests/test_jobs.py tests/test_s5_web.py -k "upload or job" -q -p no:cacheprovider`：**8 passed，7 deselected**。仅用测试临时合成数据；未读原始 PDF、gold、人工标注数据，未发模型请求。该项验证本地应用状态联动，不替代多进程部署或并发压力测试。
 
 追加核查异步终态失败映射：任务耗尽重试后 job 已是 `failed`，但对应上传仍留在 `processing`。纯合成回归先复现，再让终态失败路径将原错误写回工作区并标记上传 `failed`；重试期间仍保留 `processing`，终态后清理任务输入。重跑同一筛选套件：**9 passed，7 deselected**。未触碰既有临时目录或用户数据。
+
+## 任务状态 API 错误脱敏（2026-12-03）
+
+合成 job 错误注入本机路径与假密钥后，`GET /jobs/<id>` 原样返回 `error`，证明 owner 校验没有消除同一租户内的诊断信息泄露。API 现在只返回任务状态、进度、次数和时间；错误细节改为 `index_job_failed` 或 `index_job_completed_with_issues`，成功/运行中返回空错误。内部 job 记录仍保留原错误供本机诊断。
+
+新增两种终态回归，先观察到泄露再验证响应不含合成路径或密钥。运行 `tests/test_jobs.py tests/test_s5_web.py -q -p no:cacheprovider`：**18 passed**。这只证明 Web 状态响应脱敏；不覆盖日志、数据库访问控制或生产部署边界。仅合成 SQLite/字符串，无 PDF、gold 或模型调用。

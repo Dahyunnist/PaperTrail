@@ -7,6 +7,7 @@ from pathlib import Path
 
 import fitz
 import yaml
+import pytest
 
 from papertrail.audit import _hash
 from papertrail.s1_index import search
@@ -339,3 +340,33 @@ def test_web_rejects_cross_workspace_export_and_review_overrides(tmp_path):
     assert client.post("/compare/evidence/evidence-1/label", data={
         "_csrf": token, "workspace_id": "other", "comparison_id": "c",
         "label": "supports"}).status_code == 403
+
+
+@pytest.mark.parametrize(("job_state", "safe_error"), [
+    ("failed", "index_job_failed"),
+    ("succeeded_with_issues", "index_job_completed_with_issues"),
+])
+def test_job_status_does_not_expose_internal_failure_details(tmp_path, monkeypatch, job_state, safe_error):
+    import papertrail.jobs as jobs
+    from papertrail.access import Principal
+
+    database = tmp_path / "jobs.sqlite3"
+    monkeypatch.setattr(jobs, "_wake", lambda _database: None)
+    job_id = jobs.enqueue_index(database, tmp_path / "sources.yaml", tmp_path / "selection.jsonl",
+                                owner_id="user-a")
+    secret_detail = "RuntimeError: failed at C:/synthetic-private-root/document.pdf token=synthetic-secret"
+    with jobs._connect(database) as conn:
+        conn.execute("UPDATE index_jobs SET state=?,error=? WHERE job_id=?",
+                     (job_state, secret_detail, job_id))
+
+    app = create_app(database, tmp_path / "uploads",
+                     principal_provider=lambda: Principal("user-a"))
+    app.config.update(TESTING=True)
+    response = app.test_client().get(f"/jobs/{job_id}")
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["state"] == job_state
+    assert payload["error"] == safe_error
+    assert "synthetic-private-root" not in response.get_data(as_text=True)
+    assert "synthetic-secret" not in response.get_data(as_text=True)

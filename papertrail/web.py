@@ -136,7 +136,18 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
     @app.get("/jobs/<job_id>")
     def index_job(job_id: str) -> Any:
         job = get_job(app.config["DATABASE"], job_id, g.principal.user_id)
-        return (jsonify(job), 200) if job else (jsonify({"error": "job_not_found"}), 404)
+        if not job:
+            return jsonify({"error": "job_not_found"}), 404
+        # Internal exception text may contain local paths, provider details, or secrets.
+        safe_job = {key: job[key] for key in
+                    ("job_id", "state", "progress", "attempts", "created_at", "updated_at")}
+        if job["state"] == "failed":
+            safe_job["error"] = "index_job_failed"
+        elif job["state"] == "succeeded_with_issues":
+            safe_job["error"] = "index_job_completed_with_issues"
+        else:
+            safe_job["error"] = None
+        return jsonify(safe_job), 200
 
     @app.get("/api/search")
     def search_api() -> Any:
