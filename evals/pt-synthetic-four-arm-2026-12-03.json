@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "suite_id": "pt-synthetic-four-arm-contract-v2",
+  "arm_definitions": {
+    "retrieval_only": "BM25 on the frozen initial query; no rerank or Reflect.",
+    "hybrid": "Local TF-IDF vector plus BM25/RRF on the same initial query.",
+    "deterministic_rerank": "BM25 candidates reordered by fixed lexical overlap; no model.",
+    "fake_reflect": "BM25 plus one fake-screen targeted retrieval; no model."
+  },
+  "shared_checks": {
+    "citation": "Source SHA-256, PDF page, and exact quote checked with the local verifier.",
+    "synthetic_refusal": "Abstain when named synthetic entity is absent from retrieved title/text."
+  },
+  "manifest_sha256": "1b8c878cc8353f1a57b64d2a736348029862572985395f213ef5dd191afe9cad",
+  "question_count": 3,
+  "synthetic_only": true,
+  "external_model_calls": 0,
+  "answer_accuracy": null,
+  "not_measured": [
+    "real_model_rerank",
+    "real_model_reflect",
+    "answer_accuracy",
+    "token_cost"
+  ],
+  "sample_boundary": "Three synthetic contract questions; one controlled initial-query miss tests fake Reflect recovery, one unanswerable case tests refusal; no generalization claim.",
+  "arms": {
+    "retrieval_only": {
+      "sample_count": 3,
+      "verified_citations": 1,
+      "correct_abstentions": 1,
+      "reflect_attempts": 0,
+      "reflect_recovered_cases": 0,
+      "reflect_failed_retries": 0,
+      "answerable_count": 2,
+      "unanswerable_count": 1,
+      "recall_at_5": 0.5,
+      "recall_at_10": 0.5,
+      "citation_verification_rate": 0.5,
+      "correct_abstention_rate": 1.0,
+      "mean_latency_ms": 1.7346
+    },
+    "hybrid": {
+      "sample_count": 3,
+      "verified_citations": 2,
+      "correct_abstentions": 1,
+      "reflect_attempts": 0,
+      "reflect_recovered_cases": 0,
+      "reflect_failed_retries": 0,
+      "answerable_count": 2,
+      "unanswerable_count": 1,
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "citation_verification_rate": 1.0,
+      "correct_abstention_rate": 1.0,
+      "mean_latency_ms": 377.8454
+    },
+    "deterministic_rerank": {
+      "sample_count": 3,
+      "verified_citations": 1,
+      "correct_abstentions": 1,
+      "reflect_attempts": 0,
+      "reflect_recovered_cases": 0,
+      "reflect_failed_retries": 0,
+      "answerable_count": 2,
+      "unanswerable_count": 1,
+      "recall_at_5": 0.5,
+      "recall_at_10": 0.5,
+      "citation_verification_rate": 0.5,
+      "correct_abstention_rate": 1.0,
+      "mean_latency_ms": 1.3693
+    },
+    "fake_reflect": {
+      "sample_count": 3,
+      "verified_citations": 2,
+      "correct_abstentions": 1,
+      "reflect_attempts": 2,
+      "reflect_recovered_cases": 1,
+      "reflect_failed_retries": 1,
+      "answerable_count": 2,
+      "unanswerable_count": 1,
+      "recall_at_5": 1.0,
+      "recall_at_10": 1.0,
+      "citation_verification_rate": 1.0,
+      "correct_abstention_rate": 1.0,
+      "mean_latency_ms": 2.5916
+    }
+  }
+}

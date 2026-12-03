@@ -355,7 +355,10 @@ def _reflect_evidence(question: str, rows: list[dict[str, Any]], model: str,
     first["reflect"]["attempted"] = True
     focused = retrieve_fn(question + " " + first["targeted_query"], limit)
     known = {row["chunk_id"] for row in rows}
-    rows.extend(row for row in focused if row["chunk_id"] not in known)
+    for row in focused:
+        if row["chunk_id"] not in known:
+            rows.append(row)
+            known.add(row["chunk_id"])
     first["reflect"]["focused_count"] = len(focused)
     if not focused:
         first["reflect"]["outcome"] = "no_results"

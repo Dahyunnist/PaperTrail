@@ -45,6 +45,17 @@ def test_reflect_stays_insufficient_when_second_search_finds_nothing():
     assert result["screen"]["reflect"]["outcome"] == "no_results"
 
 
+def test_reflect_deduplicates_repeated_focused_chunks():
+    initial = [{"chunk_id": "initial"}]
+    repeated = {"chunk_id": "follow-up"}
+    result = _reflect_evidence("q", initial, "fake",
+        lambda _query, _limit: [repeated, dict(repeated)], 12,
+        screen_fn=_screen([_reply(sufficient=False, ids=[0], query="missing"),
+                           _reply(sufficient=True, ids=[0, 1])]))
+
+    assert [row["chunk_id"] for row in result["rows"]] == ["initial", "follow-up"]
+
+
 def test_reflect_can_be_disabled_without_changing_screen_or_rerank_arm():
     rows = [{"chunk_id": "initial"}]
     calls = []

@@ -1,4 +1,4 @@
-"""Reproduce a two-question synthetic four-arm retrieval contract report."""
+"""Reproduce a three-question synthetic four-arm retrieval contract report."""
 
 from __future__ import annotations
 
@@ -18,14 +18,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from papertrail.audit import _hash
-from papertrail.qa import _validate_quote
+from papertrail.qa import _reflect_evidence, _validate_quote
 from papertrail.retrieval import retrieve
 from papertrail.s1_index import index_selection
 
 
 FIXTURE = {
-    "schema_version": 1,
-    "suite_id": "pt-synthetic-four-arm-contract-v1",
+    "schema_version": 2,
+    "suite_id": "pt-synthetic-four-arm-contract-v2",
     "sources": [
         {"file_name": "a.pdf", "title": "Synthetic Alpha",
          "text": "Alpha protocol reports 42 units after calibration."},
@@ -34,12 +34,26 @@ FIXTURE = {
     ],
     "questions": [
         {"id": "SYN-ANSWERABLE", "query": "What does Alpha protocol report?",
-         "target": "a.pdf", "quote": "Alpha protocol reports 42 units after calibration."},
+         "initial_query": "42", "target": "a.pdf",
+         "quote": "Alpha protocol reports 42 units after calibration."},
+        {"id": "SYN-REFLECT-RECOVERY", "query": "What does Beta protocol report?",
+         "initial_query": "42", "target": "b.pdf",
+         "quote": "Beta protocol reports 17 units after calibration."},
         {"id": "SYN-MISSING", "query": "What does Gamma protocol report?",
-         "target": None, "quote": None},
+         "initial_query": "999", "target": None, "quote": None},
     ],
 }
-ARMS = ("retrieval_only", "hybrid", "deterministic_rerank", "citation_check")
+ARMS = ("retrieval_only", "hybrid", "deterministic_rerank", "fake_reflect")
+
+
+def _fake_reflect_screen(question: str, rows: list[dict], _model: str) -> dict:
+    entity = next((name for name in ("Alpha", "Beta", "Gamma") if name in question), "")
+    relevant_ids = [index for index, row in enumerate(rows)
+                    if entity and entity.casefold() in
+                    (row.get("title", "") + " " + row.get("text", "")).casefold()]
+    return {"relevant_ids": relevant_ids,
+            "targeted_query": f"{entity} protocol" if entity and not relevant_ids else "",
+            "sufficient": bool(relevant_ids), "usage": {}}
 
 
 def _manifest_hash() -> str:
@@ -78,16 +92,30 @@ def run(output: Path) -> dict:
         database = root / "isolated.sqlite3"
         index_selection(database, sources, selection)
 
-        rows = {arm: {"sample_count": 0, "answerable_count": 0, "target_retrieved_at_5": 0,
+        rows = {arm: {"sample_count": 0, "answerable_count": 0, "unanswerable_count": 0,
+                      "target_retrieved_at_5": 0,
                       "target_retrieved_at_10": 0, "verified_citations": 0,
-                      "correct_abstentions": 0, "latency_ms": []} for arm in ARMS}
+                      "correct_abstentions": 0, "reflect_attempts": 0,
+                      "reflect_recovered_cases": 0, "reflect_failed_retries": 0,
+                      "latency_ms": []} for arm in ARMS}
         for case in FIXTURE["questions"]:
             for arm in ARMS:
                 mode = "hybrid" if arm == "hybrid" else "bm25"
-                started = time.perf_counter()
-                hits = retrieve(database, case["query"], 10, "original_pdf", mode)
-                elapsed = (time.perf_counter() - started) * 1000
                 target_hash = source_hashes.get(case["target"])
+                started = time.perf_counter()
+                initial_hits = retrieve(database, case.get("initial_query", case["query"]),
+                                        10, "original_pdf", mode)
+                initial_target_present = any(item["sha256"] == target_hash for item in initial_hits)
+                hits = initial_hits
+                reflect_result = None
+                if arm == "fake_reflect":
+                    reflect_result = _reflect_evidence(
+                        case["query"], initial_hits, "synthetic-fake-provider",
+                        lambda query, limit: retrieve(database, query, limit,
+                                                      "original_pdf", mode),
+                        10, screen_fn=_fake_reflect_screen)
+                    hits = reflect_result["rows"]
+                elapsed = (time.perf_counter() - started) * 1000
                 if arm == "deterministic_rerank":
                     hits = sorted(hits, key=lambda row: (-sum(
                         token.lower() in row.get("text", "").lower()
@@ -95,10 +123,22 @@ def run(output: Path) -> dict:
                 row = rows[arm]
                 row["sample_count"] += 1
                 row["latency_ms"].append(elapsed)
+                if reflect_result:
+                    metadata = reflect_result["screen"]["reflect"]
+                    row["reflect_attempts"] += int(metadata["attempted"])
+                    final_target = any(item["sha256"] == target_hash for item in hits)
+                    row["reflect_recovered_cases"] += int(
+                        metadata["attempted"] and not initial_target_present and final_target)
+                    row["reflect_failed_retries"] += int(
+                        metadata["attempted"] and metadata["outcome"] in {"no_results", "still_insufficient"})
                 if target_hash is None:
-                    row["correct_abstentions"] += not any(
-                        token.lower() in hit.get("text", "").lower()
-                        for hit in hits for token in ("Gamma",))
+                    row["unanswerable_count"] += 1
+                    requested_entity = next((name for name in ("Alpha", "Beta", "Gamma")
+                                             if name in case["query"]), "")
+                    supported = any(requested_entity.casefold() in
+                                    (item.get("title", "") + " " + item.get("text", "")).casefold()
+                                    for item in hits)
+                    row["correct_abstentions"] += int(not supported)
                     continue
                 row["answerable_count"] += 1
                 for k in (5, 10):
@@ -112,19 +152,37 @@ def run(output: Path) -> dict:
 
         for row in rows.values():
             answerable_count = row.pop("answerable_count")
+            unanswerable_count = row.pop("unanswerable_count")
+            row["answerable_count"] = answerable_count
+            row["unanswerable_count"] = unanswerable_count
             row["recall_at_5"] = row.pop("target_retrieved_at_5") / answerable_count
             row["recall_at_10"] = row.pop("target_retrieved_at_10") / answerable_count
+            row["citation_verification_rate"] = row["verified_citations"] / answerable_count
+            row["correct_abstention_rate"] = (row["correct_abstentions"] / unanswerable_count
+                                                if unanswerable_count else None)
             row["mean_latency_ms"] = round(statistics.mean(row.pop("latency_ms")), 4)
 
     report = {
-        "schema_version": 1,
+        "schema_version": 2,
         "suite_id": FIXTURE["suite_id"],
+        "arm_definitions": {
+            "retrieval_only": "BM25 on the frozen initial query; no rerank or Reflect.",
+            "hybrid": "Local TF-IDF vector plus BM25/RRF on the same initial query.",
+            "deterministic_rerank": "BM25 candidates reordered by fixed lexical overlap; no model.",
+            "fake_reflect": "BM25 plus one fake-screen targeted retrieval; no model.",
+        },
+        "shared_checks": {
+            "citation": "Source SHA-256, PDF page, and exact quote checked with the local verifier.",
+            "synthetic_refusal": "Abstain when named synthetic entity is absent from retrieved title/text.",
+        },
         "manifest_sha256": _manifest_hash(),
         "question_count": len(FIXTURE["questions"]),
         "synthetic_only": True,
         "external_model_calls": 0,
         "answer_accuracy": None,
-        "sample_boundary": "Two synthetic contract questions only; no generalization claim.",
+        "not_measured": ["real_model_rerank", "real_model_reflect", "answer_accuracy", "token_cost"],
+        "sample_boundary": ("Three synthetic contract questions; one controlled initial-query miss tests fake Reflect recovery, "
+                            "one unanswerable case tests refusal; no generalization claim."),
         "arms": rows,
     }
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

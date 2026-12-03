@@ -30,6 +30,8 @@ PT-3 两题 synthetic-only 四臂复现命令：`.\.venv\Scripts\python.exe scri
 
 ## 源资料
 
+2026-12-03 runner v2 把 fake Reflect 作为独立第四臂；引用核验是跨臂共同指标。三题报告：[合成四臂结果](evals/pt-synthetic-four-arm-2026-12-03.json)。只验证合成控制路径，真实模型 rerank/Reflect 指标仍为 `not_measured`。
+
 问答 Reflect 可用 `papertrail ask --no-reflect` 独立关闭，不改变 `--mode` 的 rerank 选择。真实模型 rerank 与 Reflect 指标均为 `not_measured`；fake-provider 合成路径只验证策略合同。
 
 默认只读扫描 `configs/sources.example.yaml` 指定的目录。扫描只计算哈希与 PDF 页级文本统计，不复制或改写源文件。请先检查并按本机路径调整配置，再运行：

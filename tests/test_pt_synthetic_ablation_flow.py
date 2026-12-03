@@ -9,7 +9,7 @@ import fitz
 import yaml
 
 from papertrail.audit import _hash
-from papertrail.qa import _validate_quote
+from papertrail.qa import _reflect_evidence, _validate_quote
 from papertrail.retrieval import retrieve
 from papertrail.s1_index import index_selection
 
@@ -44,20 +44,36 @@ def test_synthetic_four_arm_retrieval_rerank_reflect_contract(tmp_path):
 
     cases = [
         {"id": "SYN-ANSWERABLE", "query": "What does Alpha protocol report?",
-         "target": "a.pdf", "quote": "Alpha protocol reports 42 units after calibration."},
+         "initial_query": "Alpha", "target": "a.pdf",
+         "quote": "Alpha protocol reports 42 units after calibration."},
         {"id": "SYN-MISSING", "query": "What does Gamma protocol report?",
-         "target": None, "quote": None},
+         "initial_query": "Gamma", "target": None, "quote": None},
     ]
-    arms = ("retrieval_only", "hybrid", "fake_rerank", "fake_reflect_citation_check")
+    arms = ("retrieval_only", "hybrid", "fake_rerank", "fake_reflect")
     aggregate = {"synthetic_only": True, "external_model_calls": 0,
                  "arms": {arm: {"cases": 0, "target_retrieved": 0,
                  "verified_citations": 0, "refusals": 0, "recall_at_5": 0.0,
-                 "recall_at_10": 0.0, "latencies_ms": []} for arm in arms}}
+                 "recall_at_10": 0.0, "reflect_attempts": 0, "latencies_ms": []}
+                 for arm in arms}}
+
+    def fake_screen(question, rows, _model):
+        entity = next((name for name in ("Alpha", "Beta", "Gamma") if name in question), "")
+        ids = [index for index, row in enumerate(rows)
+               if entity.casefold() in (row.get("title", "") + " " + row.get("text", "")).casefold()]
+        return {"relevant_ids": ids, "targeted_query": f"{entity} protocol" if entity and not ids else "",
+                "sufficient": bool(ids), "usage": {}}
+
     for case in cases:
         for arm in arms:
             mode = "hybrid" if arm == "hybrid" else "bm25"
             started = time.perf_counter()
-            hits = retrieve(database, case["query"], 10, "original_pdf", mode)
+            hits = retrieve(database, case["initial_query"], 10, "original_pdf", mode)
+            if arm == "fake_reflect":
+                reflected = _reflect_evidence(
+                    case["query"], hits, "synthetic-fake-provider",
+                    lambda query, limit: retrieve(database, query, limit, "original_pdf", mode),
+                    10, screen_fn=fake_screen)
+                hits = reflected["rows"]
             elapsed_ms = (time.perf_counter() - started) * 1000
             if arm == "fake_rerank":
                 hits = sorted(hits, key=lambda row: row["sha256"] != source_hashes.get(case["target"]))
@@ -65,6 +81,8 @@ def test_synthetic_four_arm_retrieval_rerank_reflect_contract(tmp_path):
             slot = aggregate["arms"][arm]
             slot["latencies_ms"].append(elapsed_ms)
             slot["cases"] += 1
+            if arm == "fake_reflect":
+                slot["reflect_attempts"] += int(reflected["screen"]["reflect"]["attempted"])
             slot["target_retrieved"] += bool(target)
             for k in (5, 10):
                 slot[f"recall_at_{k}"] += int(any(
@@ -87,6 +105,7 @@ def test_synthetic_four_arm_retrieval_rerank_reflect_contract(tmp_path):
         assert row["latency_mean_ms"] > 0
     assert all(row["target_retrieved"] == 1 and row["verified_citations"] == 1
                and row["refusals"] == 1 for row in aggregate["arms"].values())
+    assert aggregate["arms"]["fake_reflect"]["reflect_attempts"] == 1
 
 
 def test_synthetic_summary_cannot_be_mistaken_for_fifty_question_evaluation():

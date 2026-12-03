@@ -142,7 +142,7 @@ PT-2 的 provenance 门禁可将缺来源/版本/passage ID 的子问题槽标�
 纯内存审查发现，标注行的 `task_id` 若是列表等不可哈希值，首轮会正确判为无效，但后续证据覆盖检查仍把它用于字典查询，触发 `TypeError` 而非返回 blocked。先添加回归并确认崩溃；现在后续检查跳过无效 ID，gate 返回 `blocked`，不输出准确率。`tests/test_acceptance_gate.py`：**17 passed**。未读取、生成或测试 PDF/gold/索引，未调用模型。真实 PT-3 质量仍因 PT-1 双人标注暂停而未验收。
 # Synthetic-only 四臂合同回归（2026-12-02）
 
-新增 `tests/test_pt_synthetic_ablation_flow.py`，临时生成两份小型 PDF 并建立隔离 SQLite 索引。两题答案由合成原文机械确定：Alpha 有可验证引用；Gamma 无证据，应拒答。四臂为真实 BM25 检索、hybrid 检索、确定性 fake rerank、确定性 fake Reflect/citation-check；模型边界完全未调用。两项测试通过，验证四臂均检出 Alpha 并验证 SHA/页码/原文引文，且对 Gamma 拒答；摘要显式标记 `synthetic_only`、`external_model_calls=0`，不含答案正确率，不可与 50 题报告混淆。此为合同回归，不代表真实模型 rerank、Reflect 或生成质量。
+新增 `tests/test_pt_synthetic_ablation_flow.py`，临时生成两份小型 PDF 并建立隔离 SQLite 索引。两题答案由合成原文机械确定：Alpha 有可验证引用；Gamma 无证据，应拒答。此历史测试曾把 `fake_reflect_citation_check` 作为第四臂，但没有调用生产 Reflect 策略，实际是重复 BM25 检索加共享引用校验；因此它不构成 Reflect 覆盖。模型边界完全未调用。两项测试验证检出 Alpha、SHA/页码/原文引文和 Gamma 拒答；摘要标记 `synthetic_only`、`external_model_calls=0`，不含答案正确率。2026-12-03 的 v2 runner 修正臂定义并加入实际假提供方 Reflect 流程，见下文。
 
 新增独立复现器 `scripts/reproduce_pt_synthetic_ablation.py`。运行 `.\.venv\Scripts\python.exe scripts\reproduce_pt_synthetic_ablation.py --output reports\pt-synthetic-four-arm-2026-12-02.json` 会在系统临时目录生成 PDF 与索引，只写新 JSON 报告并拒绝覆盖。报告固定两题输入 manifest SHA，按四臂给出 Recall@5/10、可验证引用数、无证据正确弃答数和实测平均检索延迟；`answer_accuracy=null`、`synthetic_only=true`、`external_model_calls=0`。测试 `tests/test_pt_synthetic_ablation_flow.py tests/test_pt_synthetic_ablation_runner.py`：**3 passed**；报告 schema 与覆盖保护另有 runner 测试。两题仅验证实现合同，不能外推真实文献或 50 题质量。未调用模型、未读私人 PDF 或 gold。
 
@@ -155,3 +155,11 @@ P14 原报告没有逐题答案轨迹，不能据此复现真实 P14 bad-case。
 新增 `_reflect_evidence` seam 与 `ask(..., reflect_enabled=...)`，Reflect 开关只控制证据不足后的定向二次检索；检索 `mode`（含 rerank 模式）独立。CLI 可用 `papertrail ask --no-reflect` 关闭 Reflect。假筛选器测试覆盖初始证据充分、二次检索补足证据、二次检索无结果后保持不足；问答集成回归确认最后路径走 `abstained`，没有凭空生成 claim。未改证据或拒答门槛。
 
 验证命令：`python -m pytest tests/test_pt3_reflect_strategy.py tests/test_s3.py::test_qa_runs_one_focused_retrieval_when_screen_finds_gap tests/test_s3.py::test_qa_keeps_initial_evidence_when_focused_search_returns_nothing -q -p no:cacheprovider`。这是 fake-provider 与本地合成 PDF/索引合同测试，不调用模型；不代表真实模型质量。真实语料的 LLM rerank、Reflect、生成、拒答准确率和 token 指标保持 `not_measured`。
+
+# Reflect 作为独立 synthetic 消融臂（2026-12-03）
+
+复核旧复现器时发现第四臂名为 `citation_check`，实际只是所有臂共用的引用指标，不能代表 Reflect。现改为 schema v2：`retrieval_only`、本地 TF-IDF+BM25/RRF `hybrid`、固定词项排序 `deterministic_rerank`、以及调用生产 `_reflect_evidence` 的 `fake_reflect`。引用 SHA/页码/原文校验是四臂共用指标；拒答只用合成实体是否存在于检索文本判定。
+
+三题合成 fixture 覆盖 Alpha 直接召回、Beta 初始查询故意漏掉后由 fake Reflect 二次检索找回、Gamma 不可答且二次检索仍不足。真实报告为 [pt-synthetic-four-arm-2026-12-03.json](../../evals/pt-synthetic-four-arm-2026-12-03.json)，绑定 manifest SHA `1b8c878cc8353f1a57b64d2a736348029862572985395f213ef5dd191afe9cad`；报告只存聚合，不含题面、引文、源文本。一次运行中 BM25 Recall@5 为 0.5，hybrid 为 1.0，确定性 rerank 为 0.5，fake Reflect 为 1.0；fake Reflect 2 次触发、找回 1 次、仍失败 1 次。四臂引用核验率为 0.5/1.0/0.5/1.0；合成不可答题均正确拒答。报告延迟只是一轮本地观测，hybrid 包含 TF-IDF 向量索引初始化，不作性能结论。`answer_accuracy=null`，真实模型 rerank/Reflect 与 token 成本为 `not_measured`。这些结果是人为构造回归合同，不能说明真实文献质量。
+
+此回归先暴露评测器把二次检索结果原地并入初始候选列表，导致“初始召回”计数错误；也暴露 Reflect 合并重复 chunk 的问题。现快照初始命中状态后评分，并在证据合并时按 chunk ID 去重。命令：`python -m pytest tests/test_pt_synthetic_ablation_runner.py tests/test_pt_synthetic_ablation_flow.py tests/test_pt3_reflect_strategy.py tests/test_pt3_partial_coverage.py tests/test_pt3_citation_failure_paths.py tests/test_s3.py::test_qa_runs_one_focused_retrieval_when_screen_finds_gap tests/test_s3.py::test_qa_keeps_initial_evidence_when_focused_search_returns_nothing -q -p no:cacheprovider`。本轮定向套件：**29 passed**；外部模型调用为 0。
