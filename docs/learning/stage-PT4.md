@@ -145,3 +145,9 @@ PT4 ACL 定向回归：42 passed。全仓回归：86 passed；单独运行被排
 ## 离线 follow-up 与引用完整性（2026-12-01）
 
 将短追问上下文拼接提为纯函数，保留原规则；引用完整性现在统一要求来源 ID、版本 ID、SHA-256、正整数页码、passage ID 与非空引文。Evidence slot 覆盖及生成 claim 接受都复用此门禁；缺任一字段的来源不能支撑 complete，也不能进入已接受 claim。`tests/test_pt2_qa_slots.py` 单测 **7 passed**；与 PT-3 partial coverage 合跑 **10 passed**。覆盖追问改写、完整/缺字段引用及无效槽位。只用内存合成对象，未读 PDF、gold 或索引，未调用模型。未有合格公开 bad-case，本阶段 bad-case 复测仍 blocked。
+
+## 比较 EvidenceSpan 必须显式标注立场（2026-12-03）
+
+按矩阵合同，比较表须保留每条来源证据的 `supports`、`contradicts`、`conditions`、`context`、`unclear` 或 `unclassified` 状态。新增纯内存负例后先复现缺陷：EvidenceSpan 完全没有 `stance` 字段仍能通过校验。现在要求字段存在且属于已知标签；`unclassified` 可表达尚未人工归类，不能静默丢失立场数据。
+
+执行 `tests/test_s4.py -k comparison_matrix -q -p no:cacheprovider`：**10 passed，1 deselected**。测试只使用内存合成 span；未读 PDF、gold、公开开发 fixture 或人工标注数据，未调用模型。修复只保证矩阵保留显式立场字段，不代表真实五题跨论文语义验收；该关仍因 PT-1 双人标注未完成而 pending。
