@@ -82,3 +82,11 @@ BM25、dense、RRF 各 3 题：Recall@5/10 均 1.000；answerable retrieval accu
 使用项目 `.venv` 执行 `python -m pytest -q -p no:cacheprovider --deselect=tests/test_gold.py::test_gold_schema_and_manual_pdf_quotes`：**365 passed，1 deselected，0 failed，92.37 秒**。唯一排除项单独保持红色：未排除时 `tests/test_gold.py::test_gold_schema_and_manual_pdf_quotes` 因找不到本地私人来源 `06_Snoke2018_General_and_Specific_Utility_Measures.pdf` 失败；没有改测试、全局 skip 或读取该 PDF。
 
 公开开发检索消融结果引用已提交摘要：30 篇/50 题，BM25/BGE/RRF 与向量模式结果见 `docs/learning/pt-retrieval-ablation-20261202.md`。这些是开发集检索指标，不是答案或拒答准确率。模型生成、LLM rerank/Reflect 需新预算与授权核验；PT-1 仍需第二名独立标注者，双标 gold 保持 pending。未调用模型。
+
+## 公开 50 题报告与冻结 gold 一致性（2026-12-03）
+
+新增报告合同测试：逐组核对当前公开 source manifest SHA、manifest 登记的 JSONL gold SHA、报告记录的本地 gold SHA；并验证问题 ID/题面/弃答标记/证据槽结构、页码与内容哈希格式、题数及 evidence slot 汇总。复核得到 10 组、50 题、45 道可答题、5 道不可答题、59 个可答证据槽；报告仍标记 retrieval-only、`external_model_calls=0`，答案正确率和不可答拒答率未评估。执行 `tests/test_public_bge_ablation_contract.py`：**7 passed**。
+
+本次只在本机解析已许可公开开发 gold 的 JSONL 字段并计算 SHA；没有读取真实 PDF、私人 gold、PT-1 标注 CSV 或索引，没有输出题面/答案/引文，也没有调用模型。CSV/JSONL validator 测试只生成并处理测试临时目录中的短合成 PDF。此一致性检查能发现文件漂移和结构损坏，不证明标注语义正确；PT-1 双人标注仍 pending。真实 LLM rerank、Reflect、生成与拒答指标保持 `not_measured`。
+
+CSV 导入器与 PT-1 JSONL validator 的既有测试只用测试内生成的短 PDF/CSV/JSONL 夹具复核，覆盖两人字段差异、短引文页码/跨度与 SHA 不匹配拒绝。三文件定向套件合计：**23 passed**。没有读取已交付标注 CSV、人工 PT-1 gold 或真实 PDF；测试标签是机械生成的 synthetic fixture，不能计作人工标注验收。
