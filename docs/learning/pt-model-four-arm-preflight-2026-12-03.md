@@ -18,10 +18,10 @@ DeepSeek Open Platform 服务条款要求提交者拥有输入处理所需的权
 
 ## 实测与未测
 
-只更新峰值价格常量及其确定性测试。运行：
+预检阶段只更新峰值价格常量及其确定性测试。运行：
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_s3.py::test_flash_peak_budget_reserves_current_output_rate tests/test_synthetic_eval_safety.py -q -p no:cacheprovider
 ```
 
-结果：**7 passed**。本地 15 题子集未冻结，故真实模型四臂的端到端正确率、拒答准确率、token、耗时与坏例修复前后均为 `not_measured`；费用为 **$0，本轮模型请求 0**。修正代码后的合成六题最坏预留为 `$2.322432`，仍超过原 `$0.75` 合成评测上限。官方价格：[DeepSeek Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/)。
+结果：**7 passed**。后续记录已冻结并单人核验 15 题 CC BY 4.0 开发子集；来源/页码/短引核验与离线检索结果见[单人核验记录](pt-single-person-public-dev-2026-12-03.md)。因 master 账本仍 blocked、可用额为 `$0`，且最低一答一拒四臂 reserve `$0.774144` 已超过项目 `$0.50` cap，真实模型四臂的端到端正确率、拒答准确率、token、耗时与坏例修复前后仍为 `not_measured`；费用为 **$0，本轮模型请求 0**。修正代码后的合成六题最坏预留为 `$2.322432`，仍超过原 `$0.75` 合成评测上限。官方价格：[DeepSeek Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/)。
