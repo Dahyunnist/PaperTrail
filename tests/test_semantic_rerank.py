@@ -67,6 +67,24 @@ def test_dense_reranker_sorts_hybrid_candidates_by_bge_similarity(monkeypatch):
     assert result[0]["retrieval_signals"][-1] == "bge_dense_rerank"
 
 
+def test_dense_reranker_preserves_distinct_chunks_from_same_page(monkeypatch):
+    rows = [
+        {"chunk_id": "same-page-a", "sha256": "a" * 64, "pdf_page": 1,
+         "text_origin": "native_text", "retrieval_signals": ["bm25", "bge"]},
+        {"chunk_id": "same-page-b", "sha256": "a" * 64, "pdf_page": 1,
+         "text_origin": "native_text", "retrieval_signals": ["bm25", "bge"]},
+    ]
+    monkeypatch.setattr(semantic, "hybrid_bge_search", lambda *_args, **_kwargs: rows)
+    monkeypatch.setattr(semantic, "_load", lambda *_args: {
+        "rows": [{"chunk_id": row["chunk_id"]} for row in rows],
+        "vectors": semantic.np.array([[0.9, 0.0], [0.8, 0.0]])})
+    monkeypatch.setattr(semantic, "_encode", lambda *_args: semantic.np.array([[1.0, 0.0]]))
+
+    result = semantic.hybrid_bge_dense_rerank_search(Path("db.sqlite3"), "question", limit=2)
+
+    assert [row["chunk_id"] for row in result] == ["same-page-a", "same-page-b"]
+
+
 def test_semantic_retrieval_nonpositive_limit_returns_without_work(monkeypatch):
     def unexpected(*_args, **_kwargs):
         raise AssertionError("retrieval or model work must not run for a nonpositive limit")

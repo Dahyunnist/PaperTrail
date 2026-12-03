@@ -149,6 +149,25 @@ def _unique_page_rows(rows: list[dict[str, Any]], limit: int) -> list[dict[str, 
     return output
 
 
+def _unique_chunk_rows(rows: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """Keep distinct evidence chunks, including multiple chunks from one page."""
+    if limit <= 0:
+        return []
+    output: list[dict[str, Any]] = []
+    seen: set[tuple[str, int, str]] = set()
+    for row in rows:
+        if row["pdf_page"] is None or row.get("text_origin") != "native_text":
+            continue
+        key = (row["sha256"], row["pdf_page"], row["chunk_id"])
+        if key in seen:
+            continue
+        seen.add(key)
+        output.append(row)
+        if len(output) >= limit:
+            break
+    return output
+
+
 def hybrid_bge_wide_search(database: Path, query: str, limit: int = 5,
                            source_type: str | None = None, artifact: Path | None = None,
                            principal_id: str = "local-dev") -> list[dict[str, Any]]:
@@ -183,7 +202,7 @@ def hybrid_bge_dense_rerank_search(database: Path, query: str, limit: int = 5,
         reranked["retrieval_signals"] = [*row.get("retrieval_signals", []), "bge_dense_rerank"]
         ranked.append(reranked)
     ranked.sort(key=lambda row: row["rank_score"], reverse=True)
-    return _unique_page_rows(ranked, limit)
+    return _unique_chunk_rows(ranked, limit)
 
 
 def llm_rerank_search(database: Path, query: str, limit: int = 5,

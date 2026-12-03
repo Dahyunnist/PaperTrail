@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "artifact_type": "p14_01_model_free_evidence_path_check",
+  "status": "passed",
+  "case_id": "P14-01",
+  "synthetic_only": true,
+  "model_calls": 0,
+  "manifest_sha256": "4d1174cb6b90243d52415838dbdbe62913aaab5d47cdf903d63e2d956633a62d",
+  "gold_sha256_local_only": "3d256ce7f0a7c52fba658c76c3c289ec40288e53f315a3d5e363e91e47f18102",
+  "expected_evidence_count": 3,
+  "selected_expected_evidence_count": 3,
+  "verified_evidence_count": 5,
+  "multi_fact_evidence_rule_applied": true,
+  "paper_quote_limit_skipped_count": 1,
+  "answer_correctness_evaluated": false,
+  "generation_or_review_evaluated": false,
+  "sample_boundary": "one frozen P14 development question; source selection only; no answer or gold text saved"
+}

@@ -38,6 +38,17 @@ def _requires_decomposition(question: str) -> bool:
                   folded, re.IGNORECASE))
 
 
+def _requires_multi_fact_source_evidence(question: str) -> bool:
+    """Keep enough source sentences for per-entity values plus an aggregate."""
+    terms = set(re.findall(r"[\w]+", question.casefold()))
+    distributive = bool(terms.intersection({"each", "every", "per", "both"}))
+    aggregate = bool(terms.intersection({"overall", "total", "combined", "sum"}))
+    quantitative = bool(terms.intersection(
+        {"count", "counts", "number", "sample", "size", "rate", "rates",
+         "percentage", "percent", "amount", "estimate", "estimated"}))
+    return distributive and aggregate and quantitative
+
+
 def _plan_subquestions(question: str, model: str) -> dict[str, Any]:
     planned = chat_json(model,
         "你是科研问题拆解器。只拆问题，不回答；保留原问题中的论文、指标、版本和关系。",
@@ -795,7 +806,8 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
          "quote_sha256": hashlib.sha256(item[3].encode("utf-8")).hexdigest()}
         for item in candidates]
     paper_counts: dict[tuple[str, str], int] = {}
-    max_quotes_per_paper = max(2, len(subquestions))
+    multi_fact_allowance = 2 if _requires_multi_fact_source_evidence(question) else 0
+    max_quotes_per_paper = min(limit, max(2, len(subquestions) + multi_fact_allowance))
     quote_validation_rejected_chunk_ids: list[str] = []
     paper_quote_limit_skipped_chunk_ids: list[str] = []
     duplicate_quote_skipped_chunk_ids: list[str] = []

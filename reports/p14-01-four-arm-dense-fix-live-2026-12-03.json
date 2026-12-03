@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "artifact_type": "p14_01_four_arm_live_retest",
+  "status": "completed",
+  "synthetic_only": true,
+  "private_documents_included": false,
+  "gold_sent_to_provider": false,
+  "model": "deepseek-flash",
+  "case_id": "P14-01",
+  "case_count": 1,
+  "arms_selected": [
+    "Rerank",
+    "完整Reflect"
+  ],
+  "manifest_sha256": "4d1174cb6b90243d52415838dbdbe62913aaab5d47cdf903d63e2d956633a62d",
+  "gold_sha256_local_only": "3d256ce7f0a7c52fba658c76c3c289ec40288e53f315a3d5e363e91e47f18102",
+  "source_pdf_sha256": {
+    "study-a.pdf": "e42e12f717811c078897c1a87656125b5e7aeb8cc69b66760f506fe4a48ce970",
+    "study-b.pdf": "fb268200d2c0289e927f60eb3c01c3213813c5580eaa43df3c0e9938478085b9",
+    "study-c.pdf": "74e8389c54facc8d1da8d0e51e1e23982e55f2a27bd3135037ba545f8492b7ac",
+    "study-d.pdf": "79b754fe8b941600908dcbb96e65ad2818ce09504c977292533f7ab70e0c8404"
+  },
+  "arms": {
+    "Rerank": {
+      "status": "generated_partial",
+      "completion_state": "partial",
+      "answered": true,
+      "correct_refusal": false,
+      "model_reported_complete": false,
+      "claim_count": 6,
+      "all_claims_supported": true,
+      "expected_source_pages_cited": 1,
+      "expected_source_page_count": 1,
+      "reflect_outcome": "insufficient",
+      "latency_ms": 14632.54,
+      "request_count": 3,
+      "cost_upper_bound_usd": 0.00236622
+    },
+    "完整Reflect": {
+      "status": "generated_partial",
+      "completion_state": "partial",
+      "answered": true,
+      "correct_refusal": false,
+      "model_reported_complete": false,
+      "claim_count": 4,
+      "all_claims_supported": true,
+      "expected_source_pages_cited": 1,
+      "expected_source_page_count": 1,
+      "reflect_outcome": "sufficient",
+      "latency_ms": 5692.95,
+      "request_count": 4,
+      "cost_upper_bound_usd": 0.00240174
+    }
+  },
+  "budget": {
+    "project_cap_usd": 1.5,
+    "spent_before_usd": 0.54240588,
+    "run_reserve_usd": 0.2,
+    "provider_balance_usd": 6.38,
+    "preflight_at_utc": "2026-12-03T11:36:12.993959+00:00",
+    "request_upper_bound_usd_at_2400_chars": 0.006048,
+    "spent_after_usd": 0.54717384,
+    "run_cost_upper_bound_usd": 0.00476796
+  },
+  "interpretation": "One frozen synthetic bad case; diagnostic only, not a general accuracy estimate.",
+  "accuracy_assessment": {
+    "independent_semantic_scoring": false,
+    "gold_answer_sent_to_provider": false,
+    "model_reported_completeness_is_not_accuracy": true
+  }
+}
