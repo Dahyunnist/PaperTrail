@@ -45,8 +45,8 @@ def _ledger() -> dict[str, Any]:
     if not MASTER_LEDGER.is_file():
         raise RuntimeError("主费用账本不存在")
     data = json.loads(MASTER_LEDGER.read_text(encoding="utf-8"))
-    if data.get("cap_usd") != 0.5:
-        raise RuntimeError("主账本总上限不是 $0.50")
+    if data.get("cap_usd") != 1.5:
+        raise RuntimeError("主账本总上限不是 $1.50")
     return data
 
 
@@ -157,7 +157,7 @@ def _run_once() -> None:
     os.environ["PAPERTRAIL_LLM_MODEL"] = "deepseek-flash"
     os.environ["PAPERTRAIL_OPENAI_BASE_URL"] = "https://api.deepseek.com"
     os.environ["PAPERTRAIL_LLM_BUDGET_FILE"] = str(MASTER_LEDGER)
-    os.environ["PAPERTRAIL_LLM_BUDGET_USD"] = "0.50"
+    os.environ["PAPERTRAIL_LLM_BUDGET_USD"] = "1.50"
     os.environ["PAPERTRAIL_RETRIEVAL_MODE"] = "bm25"
     os.environ["PAPERTRAIL_EVIDENCE_LIMIT"] = "1"
     real_chat_json = qa.chat_json

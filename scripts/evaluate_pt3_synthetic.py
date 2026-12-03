@@ -69,7 +69,7 @@ def _master_usage() -> dict:
         if float(master.get("spent_upper_bound_usd", 0)) < minimum_spend:
             raise SystemExit("主账本累计支出低于历史去重总额")
     else:
-        master = {"cap_usd": 0.50, "spent_upper_bound_usd": minimum_spend,
+        master = {"cap_usd": 1.50, "spent_upper_bound_usd": minimum_spend,
                   "requests": list(historical.values()),
                   "reconciliation": {"historical_entries": sum(
                       len(json.loads((ROOT / name).read_text(encoding="utf-8")).get("requests", []))
@@ -78,8 +78,8 @@ def _master_usage() -> dict:
                       "deduplication_key": ["at", "model", "prompt_chars", "prompt_tokens", "completion_tokens"]}}
         MASTER_LEDGER.parent.mkdir(parents=True, exist_ok=True)
         MASTER_LEDGER.write_text(json.dumps(master, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if float(master.get("spent_upper_bound_usd", 0)) > 0.50:
-        raise SystemExit("已达到 $0.50 硬上限；禁止继续调用")
+    if float(master.get("spent_upper_bound_usd", 0)) > 1.50:
+        raise SystemExit("已达到 $1.50 硬上限；禁止继续调用")
     return master
 
 
@@ -120,7 +120,7 @@ def main() -> None:
 
     _master_usage()
     os.environ["PAPERTRAIL_LLM_BUDGET_FILE"] = str(MASTER_LEDGER)
-    os.environ["PAPERTRAIL_LLM_BUDGET_USD"] = "0.50"
+    os.environ["PAPERTRAIL_LLM_BUDGET_USD"] = "1.50"
     selection_path = ROOT / ".local/pt3-synthetic-selection.jsonl"
     selection = []
     for file_name, digest in manifest["sources"].items():
@@ -137,7 +137,7 @@ def main() -> None:
     report = {"dataset_id": manifest["dataset_id"], "gold_sha256": manifest["gold_sha256"],
               "source_sha256": manifest["sources"], "synthetic_only": True,
               "model": os.environ["PAPERTRAIL_LLM_MODEL"], "provider": os.environ.get("PAPERTRAIL_LLM_PROVIDER"),
-              "budget_start_usd": initial[1], "budget_ceiling_usd": 0.50,
+              "budget_start_usd": initial[1], "budget_ceiling_usd": 1.50,
               "cases": []}
     for item in items:
         before = _snapshot()

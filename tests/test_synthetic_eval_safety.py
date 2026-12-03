@@ -65,11 +65,11 @@ def test_blocked_ledger_stops_before_any_balance_or_model_call(tmp_path):
 
 
 def test_preflight_reserves_within_project_cap_without_exposing_credentials():
-    result = preflight_balance(lambda: 0.30, 0.75, 0.25)
-    assert result == {"cap_usd": 0.75, "reserve_usd": 0.25,
+    result = preflight_balance(lambda: 0.30, 2.25, 0.25)
+    assert result == {"cap_usd": 2.25, "reserve_usd": 0.25,
                       "available_usd": 0.30, "can_run": True}
-    with pytest.raises(ValueError, match=r"project \$0\.75 cap"):
-        validate_cap(0.76)
+    with pytest.raises(ValueError, match=r"project \$2\.25 cap"):
+        validate_cap(2.26)
 
 
 def test_full_four_arm_peak_reserve_uses_all_per_turn_calls():

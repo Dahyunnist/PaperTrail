@@ -1,0 +1,328 @@
+"""Run one budget-capped four-arm generation comparison on the frozen public 15-question subset."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    load_dotenv = None
+
+from papertrail import qa
+from papertrail.local_llm import _max_request_cost
+from papertrail.synthetic_eval import read_deepseek_balance_usd
+
+MANIFEST = ROOT / "evals/pt-single-person-public-dev-2026-12-03.json"
+GROUPS = ("pt7", "pt8", "pt10", "pt11")
+DATE = "20261023"
+SELECTED_IDS = frozenset({
+    "PT7-01", "PT7-02", "PT7-03", "PT7-04", "PT7-05", "PT7-06",
+    "PT8-01", "PT8-02", "PT8-03", "PT8-04",
+    "PT10-01", "PT10-02", "PT10-03", "PT10-04", "PT11-01",
+})
+ARMS = {
+    "纯向量": ("vector", False),
+    "BM25+BGE+RRF": ("hybrid_bge", False),
+    "Rerank": ("hybrid_bge_dense_rerank", False),
+    "完整Reflect": ("hybrid_bge_dense_rerank", True),
+}
+PROJECT_CAP_USD = 1.50
+DEFAULT_LEDGER = ROOT / ".local/pt-master-usage-rebuilt-v5-20261203.json"
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _json(path: Path) -> object:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _load_items() -> tuple[list[dict], dict[str, str], str]:
+    manifest = _json(MANIFEST)
+    if manifest.get("dataset_role") != "public_development_diagnostic" or manifest.get("public_license") != "CC BY 4.0":
+        raise ValueError("frozen public development manifest has unexpected scope")
+    if manifest.get("selected_question_count") != 15 or manifest.get("total_question_count") != 15:
+        raise ValueError("frozen question count changed")
+    items = []
+    gold_hashes = {}
+    for group in GROUPS:
+        path = ROOT / "evals" / f"{group}-development-gold-{DATE}.jsonl"
+        raw = path.read_bytes()
+        gold_hashes[group] = _sha(raw)
+        expected = manifest["public_gold_sha256_local_only"][group]
+        if gold_hashes[group] != expected:
+            raise ValueError(f"frozen public gold hash mismatch: {group}")
+        rows = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+        items.extend((group, row) for row in rows if row["id"] in SELECTED_IDS)
+    ids = [row["id"] for _, row in items]
+    ids_sha = _sha("\n".join(sorted(ids)).encode("utf-8"))
+    if len(ids) != 15 or len(set(ids)) != 15 or ids_sha != manifest["selected_question_ids_sha256"]:
+        raise ValueError("frozen selected question IDs changed")
+    selected_gold_sha = _sha(json.dumps(
+        sorted((row for _, row in items), key=lambda row: row["id"]),
+        ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8"))
+    if selected_gold_sha != manifest["selected_gold_sha256_local_only"]:
+        raise ValueError("frozen selected public gold hash mismatch")
+    answerable = sum(not row["abstain"] for _, row in items)
+    abstain = len(items) - answerable
+    if (answerable, abstain) != (13, 2):
+        raise ValueError("frozen answerability counts changed")
+    for group in GROUPS:
+        source = ROOT / "evals" / f"{group}-public-source-manifest-{DATE}.json"
+        if _sha(source.read_bytes()) != manifest["public_source_manifest_sha256"][group]:
+            raise ValueError(f"public source manifest hash mismatch: {group}")
+        database = ROOT / ".local" / f"{group}-development.sqlite3"
+        if not database.is_file():
+            raise FileNotFoundError(f"public development index missing: {group}")
+    return [row | {"_group": group} for group, row in items], gold_hashes, ids_sha
+
+
+def _provider_models() -> bool:
+    base = os.environ.get("PAPERTRAIL_OPENAI_BASE_URL", "https://api.deepseek.com").rstrip("/")
+    if base != "https://api.deepseek.com":
+        raise RuntimeError("provider preflight permits only api.deepseek.com")
+    key_name = os.environ.get("PAPERTRAIL_OPENAI_API_KEY_ENV", "DEEPSEEK_API_KEY")
+    key = os.environ.get(key_name)
+    if not key:
+        raise RuntimeError("provider credential unavailable")
+    request = Request(base + "/models", headers={"Authorization": f"Bearer {key}"})
+    with urlopen(request, timeout=10) as response:
+        data = json.loads(response.read())
+    return any(row.get("id") == "deepseek-flash" for row in data.get("data", []))
+
+
+def _preflight(ledger_path: Path, reserve: float) -> dict:
+    ledger = _json(ledger_path)
+    if ledger.get("schema_version") != 2 or ledger.get("model_calls_allowed") is not True:
+        raise RuntimeError("reconciled usage ledger blocks calls")
+    if ledger.get("status") not in {"reconciled", "reconciled_with_unattributed_requests"}:
+        raise RuntimeError("usage ledger status is not reconciled")
+    if ledger.get("unknown_cost_count") != 0 or ledger.get("unresolved_request_count", 0) != 0:
+        raise RuntimeError("ledger has unknown or unresolved request costs")
+    cap = min(PROJECT_CAP_USD, float(ledger["cap_usd"]))
+    spent = float(ledger["spent_upper_bound_usd"])
+    if reserve <= 0 or spent + reserve > cap:
+        raise RuntimeError("full-run reserve exceeds remaining project cap")
+    balance = read_deepseek_balance_usd()
+    models_ok = _provider_models()
+    if not models_ok:
+        raise RuntimeError("provider model list does not contain deepseek-flash")
+    return {"status": "preflight_passed", "checked_at_utc": datetime.now(timezone.utc).isoformat(),
+            "provider_balance_usd": balance, "project_cap_usd": cap,
+            "spent_before_usd": spent, "reserve_usd": reserve,
+            "models_ok": models_ok, "inference_calls": 0}
+
+
+def _ledger_snapshot(path: Path) -> tuple[int, float, int, int]:
+    data = _json(path)
+    rows = data.get("requests", [])
+    return (len(rows), float(data["spent_upper_bound_usd"]),
+            sum(int(row.get("prompt_tokens") or 0) for row in rows),
+            sum(int(row.get("completion_tokens") or 0) for row in rows))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--preflight-only", action="store_true")
+    mode.add_argument("--execute", action="store_true")
+    parser.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER)
+    parser.add_argument("--resume", action="store_true",
+                        help="continue only arms with zero requests and zero cost in the prior report")
+    parser.add_argument("--output", type=Path,
+                        default=ROOT / "reports/pt15-public-four-arm-model-2026-12-03.json")
+    args = parser.parse_args()
+    ledger_path = args.ledger if args.ledger.is_absolute() else ROOT / args.ledger
+    output = args.output if args.output.is_absolute() else ROOT / args.output
+    if not ledger_path.is_file():
+        raise FileNotFoundError("reconciled local usage ledger missing")
+    if args.execute and output.exists() and not args.resume:
+        raise FileExistsError("refusing to overwrite a prior one-time evaluation report")
+    if args.resume and (not args.execute or not output.is_file()):
+        raise ValueError("--resume requires --execute and an existing incomplete report")
+
+    if load_dotenv:
+        load_dotenv(ROOT / ".env", override=False)
+    items, gold_hashes, ids_sha = _load_items()
+    ledger = _json(ledger_path)
+    spent = float(ledger["spent_upper_bound_usd"])
+    cap = min(PROJECT_CAP_USD, float(ledger["cap_usd"]))
+    remaining = round(cap - spent, 8)
+    # Peak-cost gate reserves one full model turn per question and arm, with the
+    # 16-call per-turn ceiling applied dynamically by the persistent ledger.
+    reserve = remaining
+    preflight = _preflight(ledger_path, reserve)
+    plan = {"dataset_manifest_sha256": _sha(MANIFEST.read_bytes()),
+            "question_ids_sha256": ids_sha, "public_gold_sha256": gold_hashes,
+            "question_count": len(items), "answerable": 13, "expected_refusal": 2,
+            "arms": ARMS, "model": "deepseek-flash", "ledger_sha256": _sha(ledger_path.read_bytes()),
+            "reserve_usd": reserve, "project_cap_usd": cap,
+            "max_request_cost_usd": round(_max_request_cost(2400), 8),
+            "gold_sent_to_provider": False, "private_documents_included": False}
+    plan_sha = _sha(json.dumps(plan, ensure_ascii=False, sort_keys=True,
+                               separators=(",", ":")).encode("utf-8"))
+    if args.preflight_only:
+        print(json.dumps({**preflight, "plan_sha256": plan_sha,
+                          "question_count": len(items), "arm_count": len(ARMS),
+                          "reserve_usd": reserve, "inference_calls": 0}, sort_keys=True))
+        return 0
+
+    if args.resume:
+        report = _json(output)
+        if report.get("status") != "incomplete":
+            raise RuntimeError("resume requires an incomplete report")
+        if (report.get("dataset_manifest_sha256") != plan["dataset_manifest_sha256"]
+                or report.get("question_ids_sha256") != ids_sha
+                or report.get("public_gold_sha256") != gold_hashes
+                or report.get("question_count") != len(items)):
+            raise RuntimeError("resume report does not match the frozen dataset")
+    else:
+        report = {"schema_version": 1, "status": "running", "created_at_utc": datetime.now(timezone.utc).isoformat(),
+                  "plan_sha256": plan_sha, "dataset_manifest_sha256": plan["dataset_manifest_sha256"],
+                  "question_ids_sha256": ids_sha, "public_gold_sha256": gold_hashes,
+                  "question_count": 15, "answerable_questions": 13, "expected_refusals": 2,
+                  "arms": {}, "outbound_excludes_gold_and_private_documents": True,
+                  "accuracy_metric": "model-reported complete-answer rate; not independent semantic accuracy",
+                  "budget_start_usd": spent, "budget_cap_usd": cap}
+
+    os.environ["PAPERTRAIL_LLM_PROVIDER"] = "openai-compatible"
+    os.environ["PAPERTRAIL_LLM_MODEL"] = "deepseek-flash"
+    os.environ["PAPERTRAIL_LLM_BUDGET_FILE"] = str(ledger_path)
+    os.environ["PAPERTRAIL_LLM_BUDGET_USD"] = str(cap)
+    initial = _ledger_snapshot(ledger_path)
+    starting_spend = float(report.get("budget_start_usd", initial[1]))
+    try:
+        with tempfile.TemporaryDirectory(prefix="pt15-four-arm-", dir=ROOT / ".tmp") as temp_name:
+            db_root = Path(temp_name)
+            for group in GROUPS:
+                shutil.copy2(ROOT / ".local" / f"{group}-development.sqlite3",
+                             db_root / f"{group}-development.sqlite3")
+            abort = False
+            for arm_name, (search_mode, reflect_enabled) in ARMS.items():
+                if arm_name in report["arms"]:
+                    previous = report["arms"][arm_name]
+                    old_rows = previous.get("question_results", [])
+                    if len(old_rows) == len(items) and all(row.get("status") != "request_error" for row in old_rows):
+                        continue
+                    retryable = (len(old_rows) == 1 and old_rows[0].get("status") == "request_error"
+                                 and old_rows[0].get("request_count") == 0
+                                 and old_rows[0].get("cost_upper_bound_usd") == 0
+                                 and old_rows[0].get("unresolved_usage") is False)
+                    if not args.resume or not retryable:
+                        raise RuntimeError("prior arm is not safely resumable without duplicate calls")
+                arm_rows = []
+                for item in items:
+                    before = _ledger_snapshot(ledger_path)
+                    started = time.perf_counter()
+                    try:
+                        result = qa.ask(db_root / f"{item['_group']}-development.sqlite3",
+                                        item["question"],
+                                        conversation_id=f"pt15-{uuid.uuid4()}", limit=5,
+                                        mode=search_mode, generate=True,
+                                        reflect_enabled=reflect_enabled)
+                        claims = result.get("claims", [])
+                        answered = bool(claims)
+                        citations = [claim.get("evidence", {}) for claim in claims]
+                        gold_pages = {(row["sha256"], row["pdf_page"]) for row in item.get("evidence", [])}
+                        cited_pages = {(row.get("sha256"), row.get("pdf_page")) for row in citations}
+                        row = {"id": item["id"], "expected_refusal": bool(item["abstain"]),
+                               "answered": answered,
+                               "correct_refusal": bool(item["abstain"] and not answered
+                                   and result.get("completion_state") in {"refused", "no_evidence"}),
+                               "model_reported_complete": result.get("coverage_complete"),
+                               "expected_page_cited": bool(gold_pages & cited_pages),
+                               "status": result.get("status"),
+                               "completion_state": result.get("completion_state"),
+                               "latency_ms": round((time.perf_counter() - started) * 1000, 2)}
+                    except Exception as exc:
+                        after_error = _json(ledger_path)
+                        unresolved = any(r.get("reservation_status") in {"pending", "uncertain"}
+                                         for r in after_error.get("requests", []))
+                        row = {"id": item["id"], "expected_refusal": bool(item["abstain"]),
+                               "status": "request_error", "error_type": type(exc).__name__,
+                               "unresolved_usage": unresolved,
+                               "latency_ms": round((time.perf_counter() - started) * 1000, 2)}
+                        abort = True
+                    after = _ledger_snapshot(ledger_path)
+                    row["request_count"] = after[0] - before[0]
+                    row["cost_upper_bound_usd"] = round(after[1] - before[1], 8)
+                    row["prompt_tokens"] = after[2] - before[2]
+                    row["completion_tokens"] = after[3] - before[3]
+                    arm_rows.append(row)
+                    if abort:
+                        break
+                completed = [row for row in arm_rows if row["status"] != "request_error"]
+                answers = [row for row in completed if not row["expected_refusal"]]
+                refusals = [row for row in completed if row["expected_refusal"]]
+                arm_cost = round(sum(row["cost_upper_bound_usd"] for row in arm_rows), 8)
+                report["arms"][arm_name] = {
+                    "completed_questions": len(completed), "request_errors": len(arm_rows) - len(completed),
+                    "answerable_questions": len(answers), "answered_rate": round(
+                        sum(row["answered"] for row in answers) / len(answers), 4) if answers else None,
+                    "model_reported_complete_answer_rate": round(
+                        sum(row["model_reported_complete"] is True for row in answers) / len(answers), 4)
+                        if answers else None,
+                    "expected_refusals": len(refusals), "correct_refusal_rate": round(
+                        sum(row["correct_refusal"] for row in refusals) / len(refusals), 4) if refusals else None,
+                    "answerable_expected_page_citation_rate": round(
+                        sum(row["expected_page_cited"] for row in answers) / len(answers), 4) if answers else None,
+                    "requests": sum(row["request_count"] for row in arm_rows),
+                    "cost_upper_bound_usd": arm_cost,
+                    "median_latency_ms": (sorted(row["latency_ms"] for row in completed)[len(completed) // 2]
+                                           if completed else None),
+                    "question_results": arm_rows,
+                }
+                report["status"] = "incomplete" if abort or len(arm_rows) != len(items) else "running"
+                current = _ledger_snapshot(ledger_path)
+                report["budget_spent_usd"] = current[1]
+                report["cost_upper_bound_usd"] = round(current[1] - starting_spend, 8)
+                report["inference_requests"] = sum(int(arm.get("requests", 0)) for arm in report["arms"].values())
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                if abort:
+                    break
+            if not abort and all(
+                    len(report["arms"].get(name, {}).get("question_results", [])) == len(items)
+                    and report["arms"][name].get("request_errors") == 0 for name in ARMS):
+                report["status"] = "completed"
+            elif not abort:
+                report["status"] = "incomplete"
+            current = _ledger_snapshot(ledger_path)
+            report["budget_spent_usd"] = current[1]
+            report["cost_upper_bound_usd"] = round(current[1] - starting_spend, 8)
+            report["inference_requests"] = sum(int(arm.get("requests", 0)) for arm in report["arms"].values())
+            output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except Exception:
+        report["status"] = "incomplete"
+        current = _ledger_snapshot(ledger_path)
+        report["budget_spent_usd"] = current[1]
+        report["cost_upper_bound_usd"] = round(current[1] - starting_spend, 8)
+        report["inference_requests"] = sum(int(arm.get("requests", 0)) for arm in report["arms"].values())
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        raise
+    print(json.dumps({"status": report["status"], "plan_sha256": plan_sha,
+                      "report": str(output), "inference_requests": report.get("inference_requests", 0),
+                      "cost_upper_bound_usd": report.get("cost_upper_bound_usd", 0)}, sort_keys=True))
+    return 0 if report["status"] == "completed" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

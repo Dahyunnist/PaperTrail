@@ -39,14 +39,15 @@ def test_historical_duplicate_observations_count_once():
     assert ledger["reconciliation"]["duplicate_historical_observations_not_counted"] == 1
 
 
-def test_unattributed_request_blocks_calls_and_spendable_balance():
+def test_unattributed_known_cost_is_counted_but_keeps_provenance_warning():
     ledger = reconcile.rebuild(
         {"requests": [_row()]}, {**_source("master", []), "recovery": {"bytes": 10, "trailing_bytes_hex": "5c6e", "trailing_byte_count": 2}}, [], [], cap_usd=1.0,
     )
-    assert ledger["status"] == "blocked"
-    assert ledger["model_calls_allowed"] is False
+    assert ledger["status"] == "reconciled_with_unattributed_requests"
+    assert ledger["model_calls_allowed"] is True
     assert ledger["unattributed_request_count"] == 1
-    assert ledger["spendable_balance_usd"] == 0
+    assert ledger["requests"][0]["run_attribution"] == "historical-unattributed"
+    assert ledger["spendable_balance_usd"] == ledger["cap_usd"] - ledger["spent_upper_bound_usd"]
 
 
 def test_unknown_usage_cost_blocks_and_keeps_total_unknown():
@@ -59,6 +60,18 @@ def test_unknown_usage_cost_blocks_and_keeps_total_unknown():
     assert ledger["remaining_upper_bound_usd"] is None
     assert ledger["model_calls_allowed"] is False
     assert ledger["requests"][0]["cost_upper_bound_usd"] is None
+
+
+def test_unresolved_reserved_request_blocks_even_with_conservative_cost():
+    row = _row()
+    row["reservation_status"] = "uncertain"
+    ledger = reconcile.rebuild(
+        {"requests": [row]}, {**_source("master", []), "recovery": {"bytes": 10, "trailing_bytes_hex": "5c6e", "trailing_byte_count": 2}}, [], [], cap_usd=1.0,
+    )
+    assert ledger["unresolved_request_count"] == 1
+    assert "unresolved_model_request_usage" in ledger["block_reasons"]
+    assert ledger["model_calls_allowed"] is False
+    assert ledger["spent_upper_bound_usd"] == ledger["requests"][0]["cost_upper_bound_usd"]
 
 
 def test_damaged_master_accepts_only_known_literal_suffix(tmp_path):

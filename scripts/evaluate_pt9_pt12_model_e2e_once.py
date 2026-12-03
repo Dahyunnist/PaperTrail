@@ -140,7 +140,7 @@ def main() -> None:
     os.environ["PAPERTRAIL_LLM_MODEL"] = MODEL
     os.environ["PAPERTRAIL_OPENAI_BASE_URL"] = "https://api.deepseek.com"
     os.environ["PAPERTRAIL_LLM_BUDGET_FILE"] = str(LEDGER)
-    os.environ["PAPERTRAIL_LLM_BUDGET_USD"] = "0.50"
+    os.environ["PAPERTRAIL_LLM_BUDGET_USD"] = "1.50"
     os.environ["PAPERTRAIL_RETRIEVAL_MODE"] = "bm25"
     os.environ["PAPERTRAIL_EVIDENCE_LIMIT"] = "5"
 

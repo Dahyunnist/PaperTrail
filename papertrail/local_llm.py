@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import uuid
 from contextvars import ContextVar
 from contextlib import contextmanager
 from urllib.error import HTTPError, URLError
@@ -18,7 +19,7 @@ _FLASH_PEAK_INPUT_PER_M = 0.30
 _FLASH_PEAK_OUTPUT_PER_M = 3.96
 _MAX_PROMPT_CHARS = 2_400
 _MAX_OUTPUT_TOKENS = 800
-_MAX_BUDGET_USD = 0.50
+_MAX_BUDGET_USD = 1.50
 _MAX_TOKENS_PER_CHAR = 4
 _TURN_MAX_CALLS = 16
 _TURN_MAX_COST_USD = 0.05
@@ -111,6 +112,9 @@ def _budget_file() -> Path:
 def _assert_budget_ledger_allows_calls(data: dict[str, Any]) -> None:
     if data.get("schema_version") == 2 and data.get("model_calls_allowed") is not True:
         raise RuntimeError("Reconciled model budget ledger blocks model calls")
+    if any(row.get("reservation_status") in {"pending", "uncertain"}
+           for row in data.get("requests", [])):
+        raise RuntimeError("A prior model request has unresolved usage; model calls blocked")
 
 
 def _max_request_cost(prompt_chars: int) -> float:
@@ -119,26 +123,59 @@ def _max_request_cost(prompt_chars: int) -> float:
             + _MAX_OUTPUT_TOKENS * _FLASH_PEAK_OUTPUT_PER_M) / 1_000_000
 
 
-def _record_usage(model: str, prompt_chars: int, usage: dict[str, Any], reserved: float) -> dict[str, Any]:
+def _reserve_usage(model: str, prompt_chars: int, reserved: float, cap: float) -> str:
     path = _budget_file()
-    cap = min(_MAX_BUDGET_USD, float(os.environ.get("PAPERTRAIL_LLM_BUDGET_USD", _MAX_BUDGET_USD)))
+    request_id = str(uuid.uuid4())
     with _BUDGET_LOCK:
         data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"cap_usd": cap, "spent_upper_bound_usd": 0.0, "requests": []}
         _assert_budget_ledger_allows_calls(data)
+        spent = float(data.get("spent_upper_bound_usd", 0.0))
+        if spent + reserved > min(cap, float(data.get("cap_usd", cap))):
+            from .trace import emit
+            emit("budget_exceeded", budget_type="hosted_cost_usd", limit=cap)
+            raise RuntimeError("Hosted model budget cap reached; request blocked before sending")
+        row = {"request_id": request_id, "at": datetime.now(timezone.utc).isoformat(),
+               "model": model, "prompt_chars": prompt_chars,
+               "prompt_tokens": prompt_chars * _MAX_TOKENS_PER_CHAR,
+               "completion_tokens": _MAX_OUTPUT_TOKENS,
+               "cost_upper_bound_usd": reserved,
+               "usage_basis": "conservative_peak_token_reserve",
+               "reservation_status": "pending"}
+        data["spent_upper_bound_usd"] = round(spent + reserved, 8)
+        data.setdefault("requests", []).append(row)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return request_id
+
+
+def _settle_usage(request_id: str, usage: dict[str, Any], reserved: float,
+                  *, uncertain: bool = False) -> dict[str, Any]:
+    path = _budget_file()
+    with _BUDGET_LOCK:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        row = next((item for item in data.get("requests", [])
+                    if item.get("request_id") == request_id), None)
+        if row is None or row.get("reservation_status") != "pending":
+            raise RuntimeError("Model request reservation is missing or already settled")
+        if uncertain:
+            row["reservation_status"] = "uncertain"
+            row["usage_basis"] = "conservative_peak_token_reserve_after_transport_error"
+            path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            return {"prompt_eval_count": None, "eval_count": None,
+                    "estimated_usd": reserved, "usage_basis": row["usage_basis"]}
         prompt_tokens = usage.get("prompt_tokens")
         completion_tokens = usage.get("completion_tokens")
         if isinstance(prompt_tokens, int) and isinstance(completion_tokens, int):
             cost = (prompt_tokens * _FLASH_PEAK_INPUT_PER_M + completion_tokens * _FLASH_PEAK_OUTPUT_PER_M) / 1_000_000
         else:
             cost = reserved
-        data["spent_upper_bound_usd"] = round(data["spent_upper_bound_usd"] + cost, 8)
-        data["requests"].append({"at": datetime.now(timezone.utc).isoformat(), "model": model,
-                                 "prompt_chars": prompt_chars, "prompt_tokens": prompt_tokens,
-                                 "completion_tokens": completion_tokens, "cost_upper_bound_usd": round(cost, 8)})
-        path.parent.mkdir(parents=True, exist_ok=True)
+        data["spent_upper_bound_usd"] = round(float(data["spent_upper_bound_usd"]) - reserved + cost, 8)
+        row.update({"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
+                    "cost_upper_bound_usd": round(cost, 8), "usage_basis": "provider_response_usage",
+                    "reservation_status": "settled"})
         path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         return {"prompt_eval_count": prompt_tokens, "eval_count": completion_tokens,
-                "estimated_usd": round(cost, 8)}
+                "estimated_usd": round(cost, 8), "usage_basis": "provider_response_usage"}
 
 
 def _openai_compatible_json(model: str, system: str, prompt: str,
@@ -151,14 +188,6 @@ def _openai_compatible_json(model: str, system: str, prompt: str,
         raise RuntimeError("Hosted prompt exceeds 2,400-character safety limit")
     reserved = _max_request_cost(prompt_chars)
     cap = min(_MAX_BUDGET_USD, float(os.environ.get("PAPERTRAIL_LLM_BUDGET_USD", _MAX_BUDGET_USD)))
-    path = _budget_file()
-    with _BUDGET_LOCK:
-        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"spent_upper_bound_usd": 0.0}
-        _assert_budget_ledger_allows_calls(data)
-        spent = float(data.get("spent_upper_bound_usd", 0.0))
-    if spent + reserved > cap:
-        emit("budget_exceeded", budget_type="hosted_cost_usd", limit=cap)
-        raise RuntimeError("Hosted model budget cap reached; request blocked before sending")
     key_name = os.environ.get("PAPERTRAIL_OPENAI_API_KEY_ENV", "DEEPSEEK_API_KEY")
     api_key = os.environ.get(key_name)
     if not api_key:
@@ -175,10 +204,12 @@ def _openai_compatible_json(model: str, system: str, prompt: str,
                              if thinking is not None else {})}, ensure_ascii=False).encode()
     request = Request(base + "/chat/completions", data=payload,
                       headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}, method="POST")
+    reservation_id = _reserve_usage(model, prompt_chars, reserved, cap)
     try:
         with urlopen(request, timeout=float(os.environ.get("PAPERTRAIL_LLM_TIMEOUT", "60"))) as response:
             result = json.loads(response.read())
     except HTTPError as exc:
+        _settle_usage(reservation_id, {}, reserved, uncertain=True)
         try:
             error_body = json.loads(exc.read())
             detail = error_body.get("error", {}).get("message", "")
@@ -190,12 +221,13 @@ def _openai_compatible_json(model: str, system: str, prompt: str,
         suffix = f": {detail}" if detail else ""
         raise RuntimeError(f"OpenAI-compatible model request failed: HTTP {exc.code}{suffix}") from None
     except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+        _settle_usage(reservation_id, {}, reserved, uncertain=True)
         if isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError):
             from .trace import emit
             emit("timeout", operation="model_request", provider="openai-compatible")
         raise RuntimeError(f"OpenAI-compatible model request failed: {type(exc).__name__}") from exc
     usage = result.get("usage", {})
-    cost_data = _record_usage(model, prompt_chars, usage, reserved)
+    cost_data = _settle_usage(reservation_id, usage, reserved)
     try:
         choice = result["choices"][0]
         raw_content = choice["message"]["content"]

@@ -112,7 +112,7 @@ def test_openai_compatible_client_enforces_model_budget_and_redacts_key(tmp_path
     monkeypatch.setenv("PAPERTRAIL_OPENAI_API_KEY_ENV", "TEST_DEEPSEEK_KEY")
     monkeypatch.setenv("TEST_DEEPSEEK_KEY", "secret-test-key")
     monkeypatch.setenv("PAPERTRAIL_LLM_BUDGET_FILE", str(ledger))
-    monkeypatch.setenv("PAPERTRAIL_LLM_BUDGET_USD", "0.50")
+    monkeypatch.setenv("PAPERTRAIL_LLM_BUDGET_USD", "1.50")
     import papertrail.local_llm as llm
     def mock_open(request, timeout):
         seen["url"] = request.full_url
@@ -129,7 +129,7 @@ def test_openai_compatible_client_enforces_model_budget_and_redacts_key(tmp_path
     assert seen["payload"]["max_tokens"] == 800
     assert seen["payload"]["temperature"] == 0.0
     assert "secret-test-key" not in ledger.read_text(encoding="utf-8")
-    ledger.write_text('{"spent_upper_bound_usd": 0.4999, "requests": []}', encoding="utf-8")
+    ledger.write_text('{"spent_upper_bound_usd": 1.4999, "requests": []}', encoding="utf-8")
     seen.clear()
     import pytest
     with pytest.raises(RuntimeError, match="budget cap"):
@@ -169,6 +169,34 @@ def test_openai_compatible_client_marks_length_limited_json_and_records_usage(tm
     assert json.loads(ledger.read_text(encoding="utf-8"))["requests"][0]["completion_tokens"] == 800
 
 
+def test_transport_error_keeps_peak_reserve_and_blocks_replay(tmp_path, monkeypatch):
+    from urllib.error import URLError
+
+    ledger = tmp_path / "budget.json"
+    monkeypatch.setenv("PAPERTRAIL_LLM_PROVIDER", "openai-compatible")
+    monkeypatch.setenv("PAPERTRAIL_OPENAI_BASE_URL", "https://api.deepseek.com")
+    monkeypatch.setenv("PAPERTRAIL_OPENAI_API_KEY_ENV", "TEST_DEEPSEEK_KEY")
+    monkeypatch.setenv("TEST_DEEPSEEK_KEY", "test-key")
+    monkeypatch.setenv("PAPERTRAIL_LLM_BUDGET_FILE", str(ledger))
+    monkeypatch.setenv("PAPERTRAIL_LLM_BUDGET_USD", "1.50")
+    import papertrail.local_llm as llm
+    calls = []
+
+    def fail_transport(*_args, **_kwargs):
+        calls.append(True)
+        raise URLError("connection reset")
+
+    monkeypatch.setattr(llm, "urlopen", fail_transport)
+    with pytest.raises(RuntimeError, match="URLError"):
+        chat_json("deepseek-flash", "system", "prompt")
+    data = json.loads(ledger.read_text(encoding="utf-8"))
+    assert data["requests"][0]["reservation_status"] == "uncertain"
+    assert data["spent_upper_bound_usd"] == data["requests"][0]["cost_upper_bound_usd"]
+    with pytest.raises(RuntimeError, match="unresolved usage"):
+        chat_json("deepseek-flash", "system", "prompt")
+    assert len(calls) == 1
+
+
 def test_one_qa_turn_blocks_model_call_17_before_network(monkeypatch):
     import pytest
     import papertrail.local_llm as llm
@@ -188,8 +216,15 @@ def test_one_hosted_qa_turn_reserves_peak_cost_before_call(monkeypatch):
 
     monkeypatch.setenv("PAPERTRAIL_LLM_PROVIDER", "openai-compatible")
     with llm.model_turn_budget() as budget:
-        for _ in range(12):
-            llm._reserve_turn_call("s" * 100, "p" * 2_200)
-        with pytest.raises(RuntimeError, match="QA turn model-cost budget"):
-            llm._reserve_turn_call("s" * 100, "p" * 2_200)
+        while True:
+            calls_before = budget["calls"]
+            reserved_before = budget["reserved_usd"]
+            try:
+                llm._reserve_turn_call("s" * 100, "p" * 2_200)
+            except RuntimeError as exc:
+                assert "QA turn model-cost budget" in str(exc)
+                assert budget["calls"] == calls_before
+                assert budget["reserved_usd"] == reserved_before
+                break
+            assert budget["reserved_usd"] <= 0.05
     assert budget["reserved_usd"] <= 0.05

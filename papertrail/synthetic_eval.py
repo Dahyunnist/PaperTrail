@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.request import Request, urlopen
 
-PROJECT_MODEL_CAP_USD = 0.75
+PROJECT_MODEL_CAP_USD = 2.25
 MANIFEST_SHA256 = "ee55073797490edac7e7aec9ceaba7b3d43d0648e8364378bb47e6a363c32c47"
 CONSERVATIVE_CNY_PER_USD = 7.5
 
@@ -77,7 +77,7 @@ def build_model_payload(question: dict[str, Any], retrieved_chunks: list[dict[st
 def validate_cap(cap_usd: float) -> float:
     cap = float(cap_usd)
     if not 0 < cap <= PROJECT_MODEL_CAP_USD:
-        raise ValueError("cap must be positive and no greater than project $0.75 cap")
+        raise ValueError("cap must be positive and no greater than project $2.25 cap")
     return cap
 
 

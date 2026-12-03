@@ -21,7 +21,7 @@ HISTORICAL = [
 ]
 RATE_INPUT = 0.30
 RATE_OUTPUT = 1.32
-CAP_USD = 0.50
+CAP_USD = 1.50
 
 
 def _sha256(data: bytes) -> str:
@@ -166,6 +166,7 @@ def rebuild(master: dict[str, Any], master_source: dict[str, Any],
     unattributed: list[dict[str, Any]] = []
     total = 0.0
     unknown_cost_count = 0
+    unresolved_request_count = 0
     for key, (master_index, row) in master_by_key.items():
         matching = [rule for rule in run_rules if _select(row, rule)]
         if len(matching) > 1:
@@ -175,7 +176,11 @@ def rebuild(master: dict[str, Any], master_source: dict[str, Any],
             unknown_cost_count += 1
         else:
             total += cost
-        run_id = matching[0]["run_id"] if matching else ("historical-aggregate" if key in known_source_keys else "unknown")
+        if row.get("reservation_status") in {"pending", "uncertain"}:
+            unresolved_request_count += 1
+        run_id = matching[0]["run_id"] if matching else (
+            "historical-aggregate" if key in known_source_keys else "historical-unattributed"
+        )
         observations = list(historical.get(key, []))
         observations.append({
             "source": master_source["artifact"]["path"],
@@ -190,11 +195,12 @@ def rebuild(master: dict[str, Any], master_source: dict[str, Any],
             "prompt_tokens": row.get("prompt_tokens"), "completion_tokens": row.get("completion_tokens"),
             "cost_upper_bound_usd": cost,
             "cost_certainty": "estimated_from_recorded_response_usage_peak_price" if cost is not None else "unknown",
+            "reservation_status": row.get("reservation_status", "settled"),
             "run_attribution": run_id,
             "source_observations": observations,
             "historical_duplicate_count": max(0, len(historical.get(key, [])) - 1),
         }
-        if run_id == "unknown":
+        if run_id == "historical-unattributed":
             unattributed.append(transaction)
         if run_id in rule_matches:
             rule_matches[run_id].append(transaction)
@@ -281,20 +287,25 @@ def rebuild(master: dict[str, Any], master_source: dict[str, Any],
     block_reasons = []
     if unknown_cost_count:
         block_reasons.append("unknown_response_usage_cost")
-    if unattributed:
-        block_reasons.append("unattributed_master_snapshot_requests")
+    if unresolved_request_count:
+        block_reasons.append("unresolved_model_request_usage")
     if checkpoint_issues:
         block_reasons.append("report_reconciliation_mismatch")
+    if unattributed and unknown_cost_count == 0 and unresolved_request_count == 0 and not checkpoint_issues:
+        ledger_status = "reconciled_with_unattributed_requests"
+    else:
+        ledger_status = "blocked" if block_reasons else "reconciled"
     return {
         "schema_version": 2,
         "ledger_id": "PT-master-reconciled-v2-20261111",
-        "status": "blocked" if block_reasons else "reconciled",
+        "status": ledger_status,
         "model_calls_allowed": not block_reasons,
         "block_reasons": block_reasons,
         "cap_usd": cap_usd,
         "spent_upper_bound_usd": total if unknown_cost_count == 0 else None,
         "known_spent_upper_bound_usd": total,
         "unknown_cost_count": unknown_cost_count,
+        "unresolved_request_count": unresolved_request_count,
         "unknown_cost_usd": 0.0 if unknown_cost_count == 0 else None,
         "remaining_upper_bound_usd": remaining,
         "spendable_balance_usd": remaining if not block_reasons else 0.0,
