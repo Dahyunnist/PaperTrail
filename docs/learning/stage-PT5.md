@@ -62,3 +62,5 @@ Recall 为目标 PDF 页的微平均召回；MRR 按去重后的物理页排名�
 用合成 `user_uploads` 工作区表复现索引任务成功后上传仍被标成 `needs_attention`。原因是 worker 查询不存在的 `uploads` 表，因而拿不到上传 SHA，无法关联已索引版本。现在 `_upload_row` 查询工作区实际使用的 `user_uploads` 表；原测试改用真实工作区 schema，不再手造旧表，并验证成功任务把上传标为 `indexed` 且保存版本 ID。
 
 首次回归按预期失败：状态为 `needs_attention` 而非 `indexed`。修复后运行 `tests/test_jobs.py tests/test_s5_web.py -k "upload or job" -q -p no:cacheprovider`：**8 passed，7 deselected**。仅用测试临时合成数据；未读原始 PDF、gold、人工标注数据，未发模型请求。该项验证本地应用状态联动，不替代多进程部署或并发压力测试。
+
+追加核查异步终态失败映射：任务耗尽重试后 job 已是 `failed`，但对应上传仍留在 `processing`。纯合成回归先复现，再让终态失败路径将原错误写回工作区并标记上传 `failed`；重试期间仍保留 `processing`，终态后清理任务输入。重跑同一筛选套件：**9 passed，7 deselected**。未触碰既有临时目录或用户数据。

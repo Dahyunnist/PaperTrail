@@ -149,6 +149,9 @@ def _run(database: Path, event: threading.Event) -> None:
         if state == "queued":
             event.set()
         if payload.get("upload_id") and state != "queued":
+            if state == "failed":
+                from .workspace import update_upload
+                update_upload(database, payload["upload_id"], "failed", error or "index job failed")
             Path(payload["sources"]).unlink(missing_ok=True)
             Path(payload["selection"]).unlink(missing_ok=True)
 

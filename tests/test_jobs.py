@@ -63,6 +63,45 @@ def test_recovered_upload_job_keeps_retry_inputs_until_terminal_state(tmp_path, 
     assert not selection.exists()
 
 
+def test_terminally_failed_upload_job_updates_workspace_state(tmp_path, monkeypatch):
+    from papertrail.workspace import list_uploads, register_upload
+
+    database = tmp_path / "failed-upload.sqlite3"
+    sources = tmp_path / "sources.yaml"
+    selection = tmp_path / "selection.jsonl"
+    sources.write_text("synthetic sources", encoding="utf-8")
+    selection.write_text("synthetic selection", encoding="utf-8")
+    stored_upload = tmp_path / "uploads" / "synthetic.pdf"
+    stored_upload.parent.mkdir()
+    stored_upload.write_bytes(b"synthetic upload bytes")
+    register_upload(database, "upload-failed", "b" * 64, "synthetic.pdf", stored_upload)
+    monkeypatch.setattr(jobs, "_wake", lambda _database: None)
+    job_id = jobs.enqueue_index(database, sources, selection, upload_id="upload-failed")
+    calls = []
+    upload_states_during_retries = []
+
+    def always_fail(_database, _sources, _selection, **_kwargs):
+        calls.append(1)
+        upload_states_during_retries.append(list_uploads(database)[0]["state"])
+        raise RuntimeError("synthetic terminal index failure")
+
+    import papertrail.s1_index as indexer
+    monkeypatch.setattr(indexer, "index_selection", always_fail)
+
+    with pytest.raises(_StopWorker):
+        jobs._run(database, _StopWhenIdle())
+
+    job = jobs.get_job(database, job_id)
+    upload = list_uploads(database)[0]
+    assert job["state"] == "failed"
+    assert len(calls) > 1
+    assert set(upload_states_during_retries) == {"processing"}
+    assert upload["state"] == "failed"
+    assert "synthetic terminal index failure" in upload["issue"]
+    assert not sources.exists()
+    assert not selection.exists()
+
+
 def test_index_job_status_is_scoped_to_owner(tmp_path, monkeypatch):
     database = tmp_path / "jobs.sqlite3"
     monkeypatch.setattr(jobs, "_wake", lambda _database: None)
