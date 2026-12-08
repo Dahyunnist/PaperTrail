@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from .acl_sql import collection_read_params, collection_read_predicate
 from .access import (LOCAL_PRINCIPAL, Principal, _source_matches_sha, document_metadata,
                      read_evidence, search_papers)
 from .s1_index import open_database
@@ -64,8 +65,9 @@ def _resource_list(database: Path, principal: Principal | None = None) -> list[d
                             "JOIN papers p ON p.paper_id=v.paper_id "
                             "JOIN source_locations l ON l.version_id=v.version_id "
                             "JOIN collections col ON col.collection_id=v.collection_id "
-                            "WHERE v.source_type='original_pdf' AND col.owner_id=? "
-                            "ORDER BY p.title_candidate", (principal.user_id,)).fetchall()
+                            "WHERE v.source_type='original_pdf' AND " + collection_read_predicate("col") + " "
+                            "ORDER BY p.title_candidate",
+                            collection_read_params(principal.user_id, principal.tenant_id)).fetchall()
     finally:
         conn.close()
     resources = []

@@ -110,7 +110,8 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
         comparison_id = request.args.get("comparison_id", "")
         return render_template(
             "index.html", csrf_token=session["_csrf"], stats=dashboard_stats(app.config["DATABASE"]),
-            documents=library_documents(app.config["DATABASE"], g.principal.user_id),
+            documents=library_documents(app.config["DATABASE"], g.principal.user_id,
+                                        g.principal.tenant_id),
             uploads=list_uploads(app.config["DATABASE"], g.principal.user_id),
             notes=search_notes(app.config["DATABASE"], request.args.get("note_q", "")),
             note_query=request.args.get("note_q", ""), recent_conversations=recent,
@@ -289,7 +290,8 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
             result = ask(app.config["DATABASE"], request.form.get("question", ""),
                          request.form.get("conversation_id") or None,
                          limit=app.config["QA_LIMIT"], mode=app.config["QA_MODE"],
-                         principal_id=g.principal.user_id)
+                         principal_id=g.principal.user_id,
+                         principal_tenant_id=g.principal.tenant_id)
             flash("已保存本轮问题与逐条核验的原文摘录。" if result["claims"] else
                   "未找到通过文件版本和页码核验的证据，系统已拒答。", "success" if result["claims"] else "warning")
             return redirect(url_for("home", conversation_id=result["conversation_id"]) + "#assistant")
@@ -369,7 +371,8 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
         try:
             result = compare_papers(app.config["DATABASE"], request.form.get("topic", ""),
                                    request.form.get("claim", ""), 8,
-                                   principal_id=g.principal.user_id)
+                                   principal_id=g.principal.user_id,
+                                   principal_tenant_id=g.principal.tenant_id)
             flash(f"已找到 {result['paper_count']} 篇论文的候选证据；立场尚未分类。", "success")
             return redirect(url_for("home", comparison_id=result["comparison_id"]) + "#compare")
         except ValueError as exc:

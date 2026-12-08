@@ -163,3 +163,7 @@ P14 原报告没有逐题答案轨迹，不能据此复现真实 P14 bad-case。
 三题合成 fixture 覆盖 Alpha 直接召回、Beta 初始查询故意漏掉后由 fake Reflect 二次检索找回、Gamma 不可答且二次检索仍不足。真实报告为 [pt-synthetic-four-arm-2026-12-03.json](../../evals/pt-synthetic-four-arm-2026-12-03.json)，绑定 manifest SHA `1b8c878cc8353f1a57b64d2a736348029862572985395f213ef5dd191afe9cad`；报告只存聚合，不含题面、引文、源文本。一次运行中 BM25 Recall@5 为 0.5，hybrid 为 1.0，确定性 rerank 为 0.5，fake Reflect 为 1.0；fake Reflect 2 次触发、找回 1 次、仍失败 1 次。四臂引用核验率为 0.5/1.0/0.5/1.0；合成不可答题均正确拒答。报告延迟只是一轮本地观测，hybrid 包含 TF-IDF 向量索引初始化，不作性能结论。`answer_accuracy=null`，真实模型 rerank/Reflect 与 token 成本为 `not_measured`。这些结果是人为构造回归合同，不能说明真实文献质量。
 
 此回归先暴露评测器把二次检索结果原地并入初始候选列表，导致“初始召回”计数错误；也暴露 Reflect 合并重复 chunk 的问题。现快照初始命中状态后评分，并在证据合并时按 chunk ID 去重。命令：`python -m pytest tests/test_pt_synthetic_ablation_runner.py tests/test_pt_synthetic_ablation_flow.py tests/test_pt3_reflect_strategy.py tests/test_pt3_partial_coverage.py tests/test_pt3_citation_failure_paths.py tests/test_s3.py::test_qa_runs_one_focused_retrieval_when_screen_finds_gap tests/test_s3.py::test_qa_keeps_initial_evidence_when_focused_search_returns_nothing -q -p no:cacheprovider`。本轮定向套件：**29 passed**；外部模型调用为 0。
+
+## 父上下文提示预算截断边界（2026-12-07）
+
+纯合成回归发现，索引阶段虽会整体保留表格/公式块，`_synthesize_local` 在 hosted prompt 预算不足时仍用字符串切片截断父上下文，能把半张表传给 provider。现改为按剩余预算重新选择边界安全窗口；块超限或 child quote 无法定位时省略父上下文，child quote 与引用校验不变。新增 fake-provider 测试先复现截断，再验证输出要么保留完整表格、要么省略该父上下文。相关窗口与回归测试 **3 passed**；本次仅调用 monkeypatch 的假 provider，未访问 PDF/gold、未请求真实模型。此修复是上下文预算合同，不表示 P14 生成答案或拒答已修复；P14 历史结果与边界保持不变。

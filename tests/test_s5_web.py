@@ -277,9 +277,11 @@ def test_web_uses_configured_retrieval_mode_and_evidence_limit(tmp_path, monkeyp
     import papertrail.web as web
 
     seen = {}
-    def fake_ask(database, question, conversation_id, *, limit, mode, principal_id):
+    def fake_ask(database, question, conversation_id, *, limit, mode, principal_id,
+                 principal_tenant_id):
         seen.update(database=database, question=question, conversation_id=conversation_id,
-                    limit=limit, mode=mode, principal_id=principal_id)
+                    limit=limit, mode=mode, principal_id=principal_id,
+                    principal_tenant_id=principal_tenant_id)
         return {"claims": [{}], "conversation_id": "demo-conversation"}
     monkeypatch.setattr(web, "ask", fake_ask)
     app = _local_demo_app(tmp_path / "workspace.sqlite3", tmp_path / "uploads")
@@ -291,6 +293,7 @@ def test_web_uses_configured_retrieval_mode_and_evidence_limit(tmp_path, monkeyp
     assert seen["mode"] == "hybrid_bge_wide"
     assert seen["limit"] == 8
     assert seen["principal_id"] == "local-dev"
+    assert seen["principal_tenant_id"] is None
 
 
 def test_web_requires_trusted_principal_when_authentication_is_required(tmp_path):

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import re
 import sqlite3
 import statistics
 import math
+import time
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -17,8 +19,10 @@ from typing import Any, Iterable
 import yaml
 
 from .audit import _candidate_title, _hash, normalize_title
+from .acl_sql import collection_read_params, collection_read_predicate
 
 PARSER_VERSION = "papertrail-s1-4"
+CONTENT_SCHEMA_VERSION = 6
 MAX_CHUNK_CHARS = 1800
 DOI_RE = re.compile(r"\b10\.\d{4,9}/[-._;()/:A-Z0-9]+", re.I)
 WORD_RE = re.compile(r"[\w]+", re.UNICODE)
@@ -47,6 +51,12 @@ class ParsedDocument:
     blocks: list[ParsedBlock]
     ocr_pages: list[int]
     ocr_errors: list[str]
+    raw_page_blocks: dict[int, list[ParsedBlock]] | None = None
+    page_source_sha256: dict[int, str] | None = None
+    page_layout_sha256: dict[int, str] | None = None
+    page_section_states: dict[int, tuple[str, str]] | None = None
+    layout_parsed_pages: int = 0
+    layout_reused_pages: int = 0
 
 
 def _title_from_pdf(path: Path, metadata: dict[str, Any], first_page: str) -> str:
@@ -117,7 +127,101 @@ def _reading_order_blocks(blocks: list[dict[str, Any]], page_width: float) -> li
     return [next(text_iter) if block.get("type") == 0 else block for block in blocks]
 
 
-def parse_pdf(path: Path, source_type: str, ocr_fallback: bool = False) -> ParsedDocument:
+def _raw_page_fingerprint(text: str) -> str:
+    normalized = unicodedata.normalize("NFKC", text).replace("\r\n", "\n").replace("\r", "\n")
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def _stable_layout_value(value: Any) -> Any:
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        return round(value, 3)
+    if isinstance(value, dict):
+        return {str(key): _stable_layout_value(item) for key, item in sorted(value.items(), key=lambda row: str(row[0]))
+                if key not in {"number", "xref"}}
+    if isinstance(value, (list, tuple)):
+        return [_stable_layout_value(item) for item in value]
+    if all(hasattr(value, attr) for attr in ("x0", "y0", "x1", "y1")):
+        return [round(float(getattr(value, attr)), 3) for attr in ("x0", "y0", "x1", "y1")]
+    if all(hasattr(value, attr) for attr in ("x", "y")):
+        return [round(float(value.x), 3), round(float(value.y), 3)]
+    try:
+        return [_stable_layout_value(item) for item in value]
+    except TypeError:
+        return str(value)
+
+
+def _layout_page_fingerprint(page: Any, page_dict: dict[str, Any]) -> str:
+    """Hash text block geometry/style and vector drawing geometry, including table rules."""
+    blocks = []
+    for block in page_dict.get("blocks", []):
+        projected = {key: block.get(key) for key in ("type", "bbox", "width", "height", "ext") if key in block}
+        if block.get("type") == 0:
+            projected["lines"] = [{
+                "bbox": line.get("bbox"),
+                "spans": [{key: span.get(key) for key in
+                           ("text", "bbox", "font", "size", "flags", "color", "char_flags") if key in span}
+                          for span in line.get("spans", [])],
+            } for line in block.get("lines", [])]
+        image = block.get("image")
+        if isinstance(image, bytes):
+            projected["image_sha256"] = hashlib.sha256(image).hexdigest()
+        blocks.append(projected)
+    try:
+        drawings = page.get_drawings()
+    except Exception:
+        drawings = []
+    payload = {
+        "page_rect": _stable_layout_value(page.rect),
+        "cropbox": _stable_layout_value(page.cropbox),
+        "rotation": int(page.rotation),
+        "blocks": _stable_layout_value(blocks),
+        "drawings": _stable_layout_value([
+            {key: drawing.get(key) for key in ("type", "rect", "items", "color", "fill", "width", "closePath")
+             if key in drawing}
+            for drawing in drawings
+        ]),
+    }
+    serialized = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def _extract_layout_page(page: Any, page_no: int, current_section: str,
+                         origin: str, textpage: Any | None,
+                         page_dict: dict[str, Any] | None = None) -> tuple[list[ParsedBlock], str]:
+    page_dict = page_dict if page_dict is not None else page.get_text("dict", textpage=textpage, sort=True)
+    page_blocks = _reading_order_blocks(page_dict.get("blocks", []), page.rect.width)
+    spans = [span for block in page_dict.get("blocks", []) if block.get("type") == 0
+             for line in block.get("lines", []) for span in line.get("spans", []) if span.get("text", "").strip()]
+    font_sizes = [float(span.get("size", 10.0)) for span in spans]
+    body_size = statistics.median(font_sizes) if font_sizes else 10.0
+    extracted: list[ParsedBlock] = []
+    for block in page_blocks:
+        if block.get("type") != 0:
+            continue
+        lines: list[str] = []
+        sizes: list[float] = []
+        bold_flags: list[bool] = []
+        for line in block.get("lines", []):
+            line_spans = line.get("spans", [])
+            line_text = "".join(span.get("text", "") for span in line_spans).strip()
+            if line_text:
+                lines.append(line_text)
+                sizes.extend(float(span.get("size", 10.0)) for span in line_spans if span.get("text", "").strip())
+                bold_flags.extend(bool(int(span.get("flags", 0)) & 16) for span in line_spans if span.get("text", "").strip())
+        text = "\n".join(lines).strip()
+        if not text:
+            continue
+        if _looks_like_heading(text, sizes, bold_flags, body_size):
+            current_section = " ".join(text.split())[:200]
+            # Keep the heading searchable as a short child block.
+        extracted.append(ParsedBlock(current_section, page_no, len(extracted), text, origin))
+    return extracted, current_section
+
+
+def parse_pdf(path: Path, source_type: str, ocr_fallback: bool = False,
+              page_layout_cache: dict[int, dict[str, Any]] | None = None) -> ParsedDocument:
     import fitz
 
     with fitz.open(path) as doc:
@@ -143,48 +247,55 @@ def parse_pdf(path: Path, source_type: str, ocr_fallback: bool = False) -> Parse
                         ocr_text_by_page[page_no] = textpage
                 except Exception as exc:
                     ocr_errors.append(f"PDF 第 {page_no} 页：{type(exc).__name__}: {exc}")
-        blocks: list[ParsedBlock] = []
+        layout_cache = page_layout_cache or {}
+        raw_page_blocks: dict[int, list[ParsedBlock]] = {}
+        page_source_sha256: dict[int, str] = {}
+        page_section_states: dict[int, tuple[str, str]] = {}
+        page_layout_sha256: dict[int, str] = {}
+        layout_parsed_pages = 0
+        layout_reused_pages = 0
         current_section = "Document"
-        block_index = 0
         for page_no, page in enumerate(doc, 1):
             origin = "ocr_derived" if page_no in ocr_text_by_page else "native_text"
-            page_dict = page.get_text("dict", textpage=ocr_text_by_page.get(page_no), sort=True)
-            page_blocks = _reading_order_blocks(page_dict.get("blocks", []), page.rect.width)
-            spans = [span for block in page_dict.get("blocks", []) if block.get("type") == 0
-                     for line in block.get("lines", []) for span in line.get("spans", []) if span.get("text", "").strip()]
-            font_sizes = [float(span.get("size", 10.0)) for span in spans]
-            body_size = statistics.median(font_sizes) if font_sizes else 10.0
-            for block in page_blocks:
-                if block.get("type") != 0:
-                    continue
-                lines: list[str] = []
-                sizes: list[float] = []
-                bold_flags: list[bool] = []
-                for line in block.get("lines", []):
-                    line_spans = line.get("spans", [])
-                    line_text = "".join(span.get("text", "") for span in line_spans).strip()
-                    if line_text:
-                        lines.append(line_text)
-                        sizes.extend(float(span.get("size", 10.0)) for span in line_spans if span.get("text", "").strip())
-                        bold_flags.extend(bool(int(span.get("flags", 0)) & 16) for span in line_spans if span.get("text", "").strip())
-                text = "\n".join(lines).strip()
-                if not text:
-                    continue
-                if _looks_like_heading(text, sizes, bold_flags, body_size):
-                    current_section = " ".join(text.split())[:200]
-                    # Keep the heading searchable as a short child block.
-                blocks.append(ParsedBlock(current_section, page_no, block_index, text, origin))
-                block_index += 1
-        # Repeated running heads/footers pollute lexical ranking (especially the repeated
-        # paper title). Keep the title in metadata, but omit boilerplate blocks from FTS.
+            source_sha = _raw_page_fingerprint(page_texts[page_no - 1])
+            page_source_sha256[page_no] = source_sha
+            section_before = current_section
+            cached = layout_cache.get(page_no)
+            layout_dict = page.get_text("dict", textpage=ocr_text_by_page.get(page_no), sort=True)
+            layout_sha = _layout_page_fingerprint(page, layout_dict)
+            page_layout_sha256[page_no] = layout_sha
+            if (cached and cached.get("source_text_sha256") == source_sha
+                    and cached.get("layout_sha256") == layout_sha
+                    and cached.get("section_before") == current_section
+                    and cached.get("parser_version") == PARSER_VERSION):
+                page_blocks = [ParsedBlock(row["section_title"], page_no, index,
+                                           row["text"], row["text_origin"])
+                               for index, row in enumerate(cached["blocks"])]
+                current_section = cached["section_after"]
+                layout_reused_pages += 1
+            else:
+                page_blocks, current_section = _extract_layout_page(
+                    page, page_no, current_section, origin, ocr_text_by_page.get(page_no), layout_dict)
+                layout_parsed_pages += 1
+            raw_page_blocks[page_no] = page_blocks
+            page_section_states[page_no] = (section_before, current_section)
+        # Reassign document-global block indexes after mixing cached and parsed pages.
+        unfiltered_blocks: list[ParsedBlock] = []
+        for page_no in range(1, page_count + 1):
+            for cached_block in raw_page_blocks.get(page_no, []):
+                unfiltered_blocks.append(ParsedBlock(cached_block.section_title, page_no,
+                                                     len(unfiltered_blocks), cached_block.text,
+                                                     cached_block.text_origin))
+        # Repeated running heads/footers pollute lexical ranking. Re-evaluate them
+        # across current text and cached raw page blocks on every version.
         repeated_pages: dict[str, set[int]] = {}
-        for block in blocks:
+        for block in unfiltered_blocks:
             key = normalize_title(block.text)
             if block.page_number is not None and len(key) >= 12:
                 repeated_pages.setdefault(key, set()).add(block.page_number)
         repetition_threshold = max(2, math.ceil(page_count * 0.25))
         running_matter = {key for key, pages in repeated_pages.items() if len(pages) >= repetition_threshold}
-        blocks = [block for block in blocks if normalize_title(block.text) not in running_matter]
+        blocks = [block for block in unfiltered_blocks if normalize_title(block.text) not in running_matter]
         parseable_pages = [i for i, text in enumerate(page_texts, 1) if len(WORD_RE.findall(text)) >= 12]
         low_text_pages = [i for i, text in enumerate(page_texts, 1) if len(WORD_RE.findall(text)) < 12]
     if page_count == 0:
@@ -198,7 +309,17 @@ def parse_pdf(path: Path, source_type: str, ocr_fallback: bool = False) -> Parse
     if ocr_pages:
         status = "ocr_text" if not low_text_pages else "partial_ocr_text"
     return ParsedDocument(title, doi_candidates, page_count, len(parseable_pages), low_text_pages,
-                          status, source_type, blocks, ocr_pages, ocr_errors)
+                          status, source_type, blocks, ocr_pages, ocr_errors,
+                          raw_page_blocks, page_source_sha256, page_layout_sha256, page_section_states,
+                          layout_parsed_pages, layout_reused_pages)
+
+
+def _parse_pdf_with_cache(path: Path, source_type: str, ocr_fallback: bool,
+                          page_layout_cache: dict[int, dict[str, Any]]) -> ParsedDocument:
+    # Keep older monkeypatched/test parser adapters working during the transition.
+    if "page_layout_cache" in inspect.signature(parse_pdf).parameters:
+        return parse_pdf(path, source_type, ocr_fallback, page_layout_cache)
+    return parse_pdf(path, source_type, ocr_fallback)
 
 
 def _split_long(text: str, limit: int = MAX_CHUNK_CHARS) -> list[tuple[str, int, int]]:
@@ -273,7 +394,8 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         """
         CREATE TABLE IF NOT EXISTS collections (
             collection_id TEXT PRIMARY KEY,
-            owner_id TEXT NOT NULL
+            owner_id TEXT NOT NULL,
+            tenant_id TEXT NOT NULL DEFAULT 'legacy'
         );
         INSERT OR IGNORE INTO collections(collection_id,owner_id) VALUES('local-dev-default','local-dev');
         CREATE TABLE IF NOT EXISTS papers (
@@ -350,6 +472,40 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         );
         """
     )
+    collection_columns = {row[1] for row in conn.execute("PRAGMA table_info(collections)")}
+    if "tenant_id" not in collection_columns:
+        conn.execute("ALTER TABLE collections ADD COLUMN tenant_id TEXT NOT NULL DEFAULT 'legacy'")
+    # Expand migration once; keep legacy ownership and seed equivalent owner membership.
+    conn.execute("""CREATE TABLE IF NOT EXISTS collection_memberships (
+        collection_id TEXT NOT NULL REFERENCES collections(collection_id) ON DELETE CASCADE,
+        tenant_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        access_level TEXT NOT NULL CHECK(access_level IN ('owner','editor','reader')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(collection_id,user_id)
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_collection_memberships_tenant_user "
+                 "ON collection_memberships(tenant_id,user_id,access_level)")
+    acl_version = conn.execute("SELECT value FROM app_metadata WHERE key='acl_schema_version'").fetchone()
+    if not acl_version:
+        conn.execute("UPDATE collections SET tenant_id=owner_id")
+        conn.execute("INSERT INTO app_metadata(key,value) VALUES('acl_schema_version','1')")
+    conn.execute("""INSERT OR IGNORE INTO collection_memberships
+        (collection_id,tenant_id,user_id,access_level)
+        SELECT collection_id,tenant_id,owner_id,'owner' FROM collections""")
+    conn.executescript("""
+        CREATE TRIGGER IF NOT EXISTS trg_collections_owner_membership_update
+        AFTER UPDATE OF owner_id ON collections
+        WHEN OLD.owner_id <> NEW.owner_id
+        BEGIN
+            DELETE FROM collection_memberships
+            WHERE collection_id=NEW.collection_id AND user_id=OLD.owner_id AND access_level='owner';
+            INSERT INTO collection_memberships(collection_id,tenant_id,user_id,access_level)
+            VALUES(NEW.collection_id,NEW.tenant_id,NEW.owner_id,'owner')
+            ON CONFLICT(collection_id,user_id) DO UPDATE SET
+                tenant_id=excluded.tenant_id,access_level='owner';
+        END;
+    """)
     version_columns = {row[1] for row in conn.execute("PRAGMA table_info(paper_versions)")}
     if "collection_id" not in version_columns:
         conn.execute("ALTER TABLE paper_versions ADD COLUMN collection_id TEXT NOT NULL DEFAULT 'local-dev-default'")
@@ -365,6 +521,95 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE chunks ADD COLUMN text_origin TEXT NOT NULL DEFAULT 'native_text'")
 
 
+def _normalized_page_text(blocks: list[ParsedBlock]) -> str:
+    return "\n\n".join(unicodedata.normalize("NFKC", block.text).replace("\r\n", "\n").strip()
+                      for block in blocks if block.text.strip())
+
+
+def _content_id(body: str, text_origin: str) -> str:
+    digest = hashlib.sha256((text_origin + "\0" + unicodedata.normalize("NFKC", body)).encode("utf-8")).hexdigest()
+    return "cc_" + digest
+
+
+def _migrate_content_schema(conn: sqlite3.Connection) -> None:
+    """Add shared content and version mappings atomically; legacy FTS stays authoritative."""
+    if conn.execute("PRAGMA user_version").fetchone()[0] >= CONTENT_SCHEMA_VERSION:
+        return
+    conn.execute("SAVEPOINT pt_content_schema_v5")
+    try:
+        conn.execute("""CREATE TABLE IF NOT EXISTS chunk_contents (
+            content_id TEXT PRIMARY KEY, body_sha256 TEXT NOT NULL, body TEXT NOT NULL,
+            text_origin TEXT NOT NULL
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS version_pages (
+            version_id TEXT NOT NULL REFERENCES paper_versions(version_id) ON DELETE CASCADE,
+            physical_page INTEGER NOT NULL, normalized_text_sha256 TEXT NOT NULL,
+            parser_version TEXT NOT NULL, fingerprint_kind TEXT NOT NULL DEFAULT 'parsed_page',
+            source_text_sha256 TEXT, layout_sha256 TEXT, section_before TEXT, section_after TEXT, raw_block_count INTEGER,
+            PRIMARY KEY(version_id, physical_page)
+        )""")
+        page_columns = {row[1] for row in conn.execute("PRAGMA table_info(version_pages)")}
+        for name in ("source_text_sha256", "layout_sha256", "section_before", "section_after", "raw_block_count"):
+            if name not in page_columns:
+                conn.execute(f"ALTER TABLE version_pages ADD COLUMN {name} TEXT")
+        conn.execute("""CREATE TABLE IF NOT EXISTS version_page_blocks (
+            version_id TEXT NOT NULL, physical_page INTEGER NOT NULL, block_ordinal INTEGER NOT NULL,
+            section_title TEXT NOT NULL, text TEXT NOT NULL, text_origin TEXT NOT NULL,
+            PRIMARY KEY(version_id,physical_page,block_ordinal),
+            FOREIGN KEY(version_id,physical_page) REFERENCES version_pages(version_id,physical_page) ON DELETE CASCADE
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS version_chunk_map (
+            version_id TEXT NOT NULL REFERENCES paper_versions(version_id) ON DELETE CASCADE,
+            chunk_id TEXT NOT NULL REFERENCES chunks(chunk_id) ON DELETE CASCADE,
+            physical_page INTEGER, content_id TEXT NOT NULL REFERENCES chunk_contents(content_id),
+            PRIMARY KEY(version_id, chunk_id)
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_version_chunk_map_page ON version_chunk_map(version_id,physical_page)")
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(chunks)")}
+        if "content_id" not in columns:
+            conn.execute("ALTER TABLE chunks ADD COLUMN content_id TEXT")
+        conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS content_fts USING fts5(content_id UNINDEXED, body, tokenize='unicode61 remove_diacritics 2')")
+
+        for row in conn.execute("SELECT chunk_id,version_id,page_number,body,text_origin FROM chunks ORDER BY chunk_id").fetchall():
+            content_id = _content_id(row["body"], row["text_origin"])
+            body_sha = hashlib.sha256(unicodedata.normalize("NFKC", row["body"]).encode("utf-8")).hexdigest()
+            conn.execute("INSERT OR IGNORE INTO chunk_contents(content_id,body_sha256,body,text_origin) VALUES(?,?,?,?)",
+                         (content_id, body_sha, row["body"], row["text_origin"]))
+            conn.execute("UPDATE chunks SET content_id=? WHERE chunk_id=?", (content_id, row["chunk_id"]))
+            conn.execute("INSERT OR IGNORE INTO version_chunk_map(version_id,chunk_id,physical_page,content_id) VALUES(?,?,?,?)",
+                         (row["version_id"], row["chunk_id"], row["page_number"], content_id))
+        for row in conn.execute("SELECT content_id,body FROM chunk_contents").fetchall():
+            if not conn.execute("SELECT 1 FROM content_fts WHERE content_id=? LIMIT 1", (row["content_id"],)).fetchone():
+                conn.execute("INSERT INTO content_fts(content_id,body) VALUES(?,?)", (row["content_id"], row["body"]))
+
+        # Legacy chunks cannot reconstruct discarded PDF text or empty pages. Mark
+        # their fingerprints as reconstructed so they never qualify for page reuse.
+        versions = conn.execute("SELECT version_id,page_count,parser_version FROM paper_versions").fetchall()
+        for version in versions:
+            for page in range(1, (version["page_count"] or 0) + 1):
+                bodies = [r[0] for r in conn.execute(
+                    "SELECT body FROM chunks WHERE version_id=? AND page_number=? ORDER BY block_index,piece_index",
+                    (version["version_id"], page))]
+                material = "\n\n".join(bodies)
+                digest = hashlib.sha256(unicodedata.normalize("NFKC", material).encode("utf-8")).hexdigest()
+                conn.execute("INSERT OR IGNORE INTO version_pages(version_id,physical_page,normalized_text_sha256,parser_version,fingerprint_kind) VALUES(?,?,?,?,?)",
+                             (version["version_id"], page, digest, version["parser_version"], "legacy_reconstructed"))
+        conn.execute(f"PRAGMA user_version={CONTENT_SCHEMA_VERSION}")
+        conn.execute("RELEASE SAVEPOINT pt_content_schema_v5")
+    except Exception:
+        conn.execute("ROLLBACK TO SAVEPOINT pt_content_schema_v5")
+        conn.execute("RELEASE SAVEPOINT pt_content_schema_v5")
+        raise
+
+
+def _collect_unreferenced_chunk_contents(conn: sqlite3.Connection) -> None:
+    orphan_ids = [row[0] for row in conn.execute(
+        "SELECT content_id FROM chunk_contents WHERE NOT EXISTS "
+        "(SELECT 1 FROM version_chunk_map m WHERE m.content_id=chunk_contents.content_id)")]
+    conn.executemany("DELETE FROM content_fts WHERE content_id=?", ((item,) for item in orphan_ids))
+    conn.executemany("DELETE FROM chunk_contents WHERE content_id=?", ((item,) for item in orphan_ids))
+
+
 def open_database(path: Path, readonly: bool = False) -> sqlite3.Connection:
     if readonly:
         conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
@@ -374,6 +619,7 @@ def open_database(path: Path, readonly: bool = False) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     if not readonly:
         _ensure_schema(conn)
+        _migrate_content_schema(conn)
     return conn
 
 
@@ -409,14 +655,48 @@ def _selection_rows(selection_path: Path, source_config_path: Path,
     return selected, stale
 
 
-def _remove_version_content(conn: sqlite3.Connection, version_id: str) -> None:
+def _load_page_layout_cache(conn: sqlite3.Connection, item: dict[str, Any]) -> dict[int, dict[str, Any]]:
+    previous = conn.execute(
+        "SELECT DISTINCT v.version_id,v.parser_version FROM paper_versions v "
+        "LEFT JOIN source_locations l ON l.version_id=v.version_id "
+        "WHERE v.parser_version=? AND (v.sha256=? OR (l.root_id=? AND l.absolute_path=?)) "
+        "ORDER BY CASE WHEN v.sha256=? THEN 0 ELSE 1 END,v.indexed_at DESC LIMIT 1",
+        (PARSER_VERSION, item["sha256"], item["root_id"], str(item["path"]), item["sha256"]),
+    ).fetchone()
+    if not previous:
+        return {}
+    pages: dict[int, dict[str, Any]] = {}
+    for row in conn.execute(
+        "SELECT physical_page,source_text_sha256,layout_sha256,section_before,section_after,parser_version,raw_block_count "
+        "FROM version_pages WHERE version_id=? AND source_text_sha256 IS NOT NULL AND layout_sha256 IS NOT NULL "
+        "AND section_before IS NOT NULL AND section_after IS NOT NULL AND raw_block_count IS NOT NULL",
+        (previous["version_id"],),
+    ):
+        blocks = [dict(block) for block in conn.execute(
+            "SELECT section_title,text,text_origin FROM version_page_blocks "
+            "WHERE version_id=? AND physical_page=? ORDER BY block_ordinal",
+            (previous["version_id"], row["physical_page"]))]
+        if len(blocks) != row["raw_block_count"]:
+            continue
+        pages[row["physical_page"]] = {
+            "source_text_sha256": row["source_text_sha256"],
+            "layout_sha256": row["layout_sha256"],
+            "section_before": row["section_before"], "section_after": row["section_after"],
+            "parser_version": row["parser_version"], "raw_block_count": row["raw_block_count"], "blocks": blocks,
+        }
+    return pages
+
+
+def _remove_version_content(conn: sqlite3.Connection, version_id: str, *, collect_contents: bool = True) -> None:
     ids = [row[0] for row in conn.execute("SELECT chunk_id FROM chunks WHERE version_id=?", (version_id,))]
     conn.executemany("DELETE FROM chunks_fts WHERE chunk_id=?", ((chunk_id,) for chunk_id in ids))
     conn.execute("DELETE FROM paper_versions WHERE version_id=?", (version_id,))
+    if collect_contents:
+        _collect_unreferenced_chunk_contents(conn)
 
 
 def _detach_location(conn: sqlite3.Connection, root_id: str, path: str,
-                     keep_sha256: str | None = None) -> bool:
+                     keep_sha256: str | None = None, *, defer_content_gc: bool = False) -> bool:
     sql = ("SELECT v.version_id FROM source_locations l JOIN paper_versions v ON v.version_id=l.version_id "
            "WHERE l.root_id=? AND l.absolute_path=?")
     params: tuple[Any, ...] = (root_id, path)
@@ -431,13 +711,73 @@ def _detach_location(conn: sqlite3.Connection, root_id: str, path: str,
                      (version_id, root_id, path))
         if not conn.execute("SELECT 1 FROM source_locations WHERE version_id=?", (version_id,)).fetchone():
             paper = conn.execute("SELECT paper_id FROM paper_versions WHERE version_id=?", (version_id,)).fetchone()
-            _remove_version_content(conn, version_id)
+            _remove_version_content(conn, version_id, collect_contents=not defer_content_gc)
             if paper and not conn.execute("SELECT 1 FROM paper_versions WHERE paper_id=?", (paper[0],)).fetchone():
                 conn.execute("DELETE FROM papers WHERE paper_id=?", (paper[0],))
     return changed
 
 
-def _insert_document(conn: sqlite3.Connection, item: dict[str, Any], parsed: ParsedDocument) -> dict[str, int]:
+def _snapshot_reusable_pages(conn: sqlite3.Connection, item: dict[str, Any],
+                             parsed: ParsedDocument) -> dict[int, list[list[dict[str, Any]]]]:
+    """Capture validated old page pieces before version detach; never trust reconstructed fingerprints."""
+    old = conn.execute(
+        "SELECT v.version_id,v.parser_version FROM source_locations l "
+        "JOIN paper_versions v ON v.version_id=l.version_id "
+        "WHERE l.root_id=? AND l.absolute_path=? AND v.sha256<>? "
+        "ORDER BY v.indexed_at DESC LIMIT 1",
+        (item["root_id"], str(item["path"]), item["sha256"]),
+    ).fetchone()
+    if not old or old["parser_version"] != PARSER_VERSION:
+        return {}
+    old_fingerprints = {row["physical_page"]: (row["normalized_text_sha256"], row["layout_sha256"])
+                        for row in conn.execute(
+        "SELECT physical_page,normalized_text_sha256,layout_sha256 FROM version_pages "
+        "WHERE version_id=? AND parser_version=? AND fingerprint_kind='parsed_page'",
+        (old["version_id"], PARSER_VERSION))}
+    current_blocks: dict[int, list[ParsedBlock]] = {}
+    for block in parsed.blocks:
+        if block.page_number is not None:
+            current_blocks.setdefault(block.page_number, []).append(block)
+    reusable: dict[int, list[list[dict[str, Any]]]] = {}
+    for page_number in range(1, (parsed.page_count or 0) + 1):
+        blocks = current_blocks.get(page_number, [])
+        page_text = _normalized_page_text(blocks)
+        page_sha = hashlib.sha256(page_text.encode("utf-8")).hexdigest()
+        old_page_fingerprint = old_fingerprints.get(page_number)
+        layout_sha = (parsed.page_layout_sha256 or {}).get(page_number)
+        if old_page_fingerprint != (page_sha, layout_sha):
+            continue
+        old_rows = conn.execute(
+            "SELECT block_index,piece_index,char_start,char_end,body,text_origin FROM chunks "
+            "WHERE version_id=? AND page_number=? ORDER BY block_index,piece_index",
+            (old["version_id"], page_number)).fetchall()
+        groups: list[list[dict[str, Any]]] = []
+        last_block = None
+        for row in old_rows:
+            if row["block_index"] != last_block:
+                groups.append([])
+                last_block = row["block_index"]
+            groups[-1].append({key: row[key] for key in
+                               ("piece_index", "char_start", "char_end", "body", "text_origin")})
+        if len(groups) != len(blocks):
+            continue
+        valid = True
+        for block, pieces in zip(blocks, groups):
+            if not pieces or any(
+                piece["piece_index"] != index or piece["text_origin"] != block.text_origin
+                or piece["char_start"] < 0 or piece["char_end"] > len(block.text)
+                or block.text[piece["char_start"]:piece["char_end"]] != piece["body"]
+                for index, piece in enumerate(pieces)
+            ):
+                valid = False
+                break
+        if valid:
+            reusable[page_number] = groups
+    return reusable
+
+
+def _insert_document(conn: sqlite3.Connection, item: dict[str, Any], parsed: ParsedDocument,
+                     reusable_pages: dict[int, list[list[dict[str, Any]]]] | None = None) -> dict[str, int]:
     path: Path = item["path"]
     sha256 = item["sha256"]
     version_id = "v_" + sha256
@@ -452,7 +792,8 @@ def _insert_document(conn: sqlite3.Connection, item: dict[str, Any], parsed: Par
     if existing and existing["parser_version"] == PARSER_VERSION:
         conn.execute("INSERT OR IGNORE INTO source_locations(version_id,root_id,absolute_path) VALUES(?,?,?)",
                      (version_id, item["root_id"], str(path)))
-        return {"added": 0, "duplicate": 1, "sections": 0, "chunks": 0}
+        return {"added": 0, "duplicate": 1, "sections": 0, "chunks": 0,
+                "reused_pages": 0, "reparsed_pages": 0}
     if existing:
         _remove_version_content(conn, version_id)
     collection_id = (existing["collection_id"] if existing else
@@ -470,6 +811,27 @@ def _insert_document(conn: sqlite3.Connection, item: dict[str, Any], parsed: Par
                  (version_id, item["root_id"], str(path)))
     conn.executemany("INSERT OR IGNORE INTO version_dois(version_id,doi) VALUES(?,?)",
                      ((version_id, doi) for doi in parsed.doi_candidates))
+    blocks_by_page: dict[int, list[ParsedBlock]] = {}
+    for block in parsed.blocks:
+        if block.page_number is not None:
+            blocks_by_page.setdefault(block.page_number, []).append(block)
+    for page_number in range(1, (parsed.page_count or 0) + 1):
+        page_text = _normalized_page_text(blocks_by_page.get(page_number, []))
+        page_sha = hashlib.sha256(page_text.encode("utf-8")).hexdigest()
+        section_before, section_after = (parsed.page_section_states or {}).get(
+            page_number, (None, None))
+        source_sha = (parsed.page_source_sha256 or {}).get(page_number)
+        conn.execute("INSERT INTO version_pages(version_id,physical_page,normalized_text_sha256,parser_version,fingerprint_kind,source_text_sha256,layout_sha256,section_before,section_after,raw_block_count) "
+                     "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                     (version_id, page_number, page_sha, PARSER_VERSION, "parsed_page",
+                      source_sha, (parsed.page_layout_sha256 or {}).get(page_number), section_before, section_after,
+                      len((parsed.raw_page_blocks or {}).get(page_number, []))))
+        page_blocks = (parsed.raw_page_blocks or {}).get(page_number, [])
+        conn.executemany(
+            "INSERT INTO version_page_blocks(version_id,physical_page,block_ordinal,section_title,text,text_origin) "
+            "VALUES(?,?,?,?,?,?)",
+            ((version_id, page_number, ordinal, block.section_title, block.text, block.text_origin)
+             for ordinal, block in enumerate(page_blocks)))
     section_groups: list[dict[str, Any]] = []
     by_key: dict[str, dict[str, Any]] = {}
     for block in parsed.blocks:
@@ -491,29 +853,68 @@ def _insert_document(conn: sqlite3.Connection, item: dict[str, Any], parsed: Par
                      (section_id, version_id, section["title"], min(pages) if pages else None,
                       max(pages) if pages else None, ordinal, "\n\n".join(section["texts"])))
     child_count = 0
+    page_block_ordinals: dict[int, int] = {}
+    reusable_pages = reusable_pages if reusable_pages is not None else item.get("reusable_pages", {})
     for block in parsed.blocks:
         section_id = section_id_by_title[block.section_title]
-        pieces = _split_long(block.text)
+        page_ordinal = page_block_ordinals.get(block.page_number, 0)
+        page_block_ordinals[block.page_number] = page_ordinal + 1
+        page_groups = reusable_pages.get(block.page_number, [])
+        if page_ordinal < len(page_groups):
+            pieces = [(part["body"], part["char_start"], part["char_end"]) for part in page_groups[page_ordinal]]
+        else:
+            pieces = _split_long(block.text)
         parent_id = hashlib.sha256(f"{version_id}|{PARSER_VERSION}|parent|{block.page_number}|{block.block_index}".encode("utf-8")).hexdigest()
         for piece_index, (body, start, end) in enumerate(pieces):
             chunk_id = hashlib.sha256(f"{version_id}|{PARSER_VERSION}|chunk|{block.page_number}|{block.block_index}|{piece_index}".encode("utf-8")).hexdigest()
+            content_id = _content_id(body, block.text_origin)
+            body_sha = hashlib.sha256(unicodedata.normalize("NFKC", body).encode("utf-8")).hexdigest()
+            is_new_content = conn.execute("SELECT 1 FROM chunk_contents WHERE content_id=?", (content_id,)).fetchone() is None
+            conn.execute("INSERT OR IGNORE INTO chunk_contents(content_id,body_sha256,body,text_origin) VALUES(?,?,?,?)",
+                         (content_id, body_sha, body, block.text_origin))
+            if is_new_content:
+                conn.execute("INSERT INTO content_fts(content_id,body) VALUES(?,?)", (content_id, body))
             conn.execute(
-                "INSERT INTO chunks(chunk_id,version_id,section_id,source_type,title,section_title,page_number,block_index,piece_index,char_start,char_end,parent_chunk_id,text_origin,body) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO chunks(chunk_id,version_id,section_id,source_type,title,section_title,page_number,block_index,piece_index,char_start,char_end,parent_chunk_id,text_origin,body,content_id) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (chunk_id, version_id, section_id, item["source_type"], parsed.title, block.section_title,
-                 block.page_number, block.block_index, piece_index, start, end, parent_id, block.text_origin, body),
+                 block.page_number, block.block_index, piece_index, start, end, parent_id, block.text_origin, body, content_id),
             )
+            conn.execute("INSERT INTO version_chunk_map(version_id,chunk_id,physical_page,content_id) VALUES(?,?,?,?)",
+                         (version_id, chunk_id, block.page_number, content_id))
             conn.execute("INSERT INTO chunks_fts(chunk_id,title,section_title,body) VALUES(?,?,?,?)",
                          (chunk_id, parsed.title, block.section_title, body))
             child_count += 1
-    return {"added": 1, "duplicate": 0, "sections": len(section_groups), "chunks": child_count}
+    reused_page_count = len(reusable_pages)
+    return {"added": 1, "duplicate": 0, "sections": len(section_groups), "chunks": child_count,
+            "reused_pages": reused_page_count,
+            "reparsed_pages": max(0, (parsed.page_count or 0) - reused_page_count)}
+
+
+def _current_version_for_sha(conn: sqlite3.Connection, sha256: str) -> sqlite3.Row | None:
+    row = conn.execute("SELECT version_id,parser_version FROM paper_versions WHERE sha256=?",
+                       (sha256,)).fetchone()
+    return row if row and row["parser_version"] == PARSER_VERSION else None
+
+
+def _attach_existing_location(conn: sqlite3.Connection, item: dict[str, Any]) -> bool | None:
+    version = _current_version_for_sha(conn, item["sha256"])
+    if not version:
+        return None
+    cursor = conn.execute(
+        "INSERT OR IGNORE INTO source_locations(version_id,root_id,absolute_path) VALUES(?,?,?)",
+        (version["version_id"], item["root_id"], str(item["path"])))
+    return cursor.rowcount > 0
 
 
 def index_selection(database: Path, sources: Path, selection: Path, ocr_fallback: bool = False,
                     progress_callback: Any | None = None, reconcile: bool = False) -> dict[str, Any]:
+    started = time.perf_counter()
     selected, stale_issues = _selection_rows(selection, sources, allow_stale=reconcile)
     conn = open_database(database)
-    totals = {"selected": len(selected), "added": 0, "duplicates": 0, "sections": 0, "chunks": 0, "low_text_documents": 0}
+    totals = {"selected": len(selected), "added": 0, "duplicates": 0, "sections": 0, "chunks": 0,
+              "low_text_documents": 0, "reused_pages": 0, "reparsed_pages": 0,
+              "extracted_pages": 0, "layout_parsed_pages": 0, "layout_reused_pages": 0}
     issues: list[dict[str, str]] = list(stale_issues)
     seen_sha: set[str] = set()
     locations_changed = False
@@ -526,8 +927,11 @@ def index_selection(database: Path, sources: Path, selection: Path, ocr_fallback
             for item in selected:
                 if item["sha256"] in parsed_batch:
                     continue
+                if _current_version_for_sha(conn, item["sha256"]):
+                    continue
+                page_layout_cache = _load_page_layout_cache(conn, item) if item["kind"] == "pdf" else None
                 parsed_batch[item["sha256"]] = (
-                    parse_pdf(item["path"], item["source_type"], ocr_fallback)
+                        _parse_pdf_with_cache(item["path"], item["source_type"], ocr_fallback, page_layout_cache)
                     if item["kind"] == "pdf" else parse_markdown(item["path"], item["source_type"]))
         if reconcile:
             config = yaml.safe_load(sources.read_text(encoding="utf-8"))
@@ -548,6 +952,12 @@ def index_selection(database: Path, sources: Path, selection: Path, ocr_fallback
                     raise ValueError("cannot reconcile source path with conflicting collection ACLs")
                 if collection_ids:
                     item["collection_id"] = next(iter(collection_ids))
+                if item["sha256"] in parsed_batch:
+                    item["reusable_pages"] = _snapshot_reusable_pages(
+                        conn, item, parsed_batch[item["sha256"]])
+            totals["extracted_pages"] = sum(parsed.page_count or 0 for parsed in parsed_batch.values())
+            totals["layout_parsed_pages"] = sum(parsed.layout_parsed_pages for parsed in parsed_batch.values())
+            totals["layout_reused_pages"] = sum(parsed.layout_reused_pages for parsed in parsed_batch.values())
             for root_id in root_ids:
                 existing_paths = [row[0] for row in conn.execute(
                     "SELECT absolute_path FROM source_locations WHERE root_id=?", (root_id,))]
@@ -556,11 +966,9 @@ def index_selection(database: Path, sources: Path, selection: Path, ocr_fallback
                         locations_changed |= _detach_location(conn, root_id, old_path)
         for item_number, item in enumerate(selected, 1):
             if item["sha256"] in seen_sha:
-                existing = conn.execute("SELECT version_id FROM paper_versions WHERE sha256=?", (item["sha256"],)).fetchone()
-                if existing:
-                    conn.execute("INSERT OR IGNORE INTO source_locations(version_id,root_id,absolute_path) VALUES(?,?,?)",
-                                 (existing["version_id"], item["root_id"], str(item["path"])))
+                attached = _attach_existing_location(conn, item)
                 totals["duplicates"] += 1
+                locations_changed |= bool(attached)
                 if progress_callback:
                     if reconcile:
                         deferred_progress.append((item_number, len(selected), item["file_name"]))
@@ -569,16 +977,49 @@ def index_selection(database: Path, sources: Path, selection: Path, ocr_fallback
                 continue
             seen_sha.add(item["sha256"])
             try:
-                parsed = parsed_batch[item["sha256"]] if reconcile else (
-                    parse_pdf(item["path"], item["source_type"], ocr_fallback)
-                    if item["kind"] == "pdf" else parse_markdown(item["path"], item["source_type"]))
+                if reconcile and item["sha256"] not in parsed_batch:
+                    with conn:
+                        attached = _attach_existing_location(conn, item)
+                    locations_changed |= bool(attached)
+                    totals["duplicates"] += 1
+                    if progress_callback:
+                        deferred_progress.append((item_number, len(selected), item["file_name"]))
+                    continue
+                if not reconcile:
+                    with conn:
+                        attached = _attach_existing_location(conn, item)
+                    if attached is not None:
+                        locations_changed |= attached
+                        totals["duplicates"] += 1
+                        if progress_callback:
+                            progress_callback(item_number, len(selected), item["file_name"])
+                        continue
                 if reconcile:
-                    locations_changed |= _detach_location(conn, item["root_id"], str(item["path"]), item["sha256"])
+                    parsed = parsed_batch[item["sha256"]]
+                else:
+                    page_layout_cache = _load_page_layout_cache(conn, item) if item["kind"] == "pdf" else None
+                    parsed = (_parse_pdf_with_cache(item["path"], item["source_type"], ocr_fallback, page_layout_cache)
+                              if item["kind"] == "pdf" else parse_markdown(item["path"], item["source_type"]))
+                if reconcile:
+                    locations_changed |= _detach_location(conn, item["root_id"], str(item["path"]),
+                                                          item["sha256"], defer_content_gc=True)
                     counts = _insert_document(conn, item, parsed)
                 else:
                     with conn:
-                        locations_changed |= _detach_location(conn, item["root_id"], str(item["path"]), item["sha256"])
+                        reusable_pages = _snapshot_reusable_pages(conn, item, parsed)
+                        item["reusable_pages"] = reusable_pages
+                        document_locations_changed = _detach_location(
+                            conn, item["root_id"], str(item["path"]),
+                            item["sha256"], defer_content_gc=True)
                         counts = _insert_document(conn, item, parsed)
+                        _collect_unreferenced_chunk_contents(conn)
+                    locations_changed |= document_locations_changed
+                totals["extracted_pages"] += 0 if reconcile else (parsed.page_count or 0)
+                if not reconcile:
+                    totals["layout_parsed_pages"] += parsed.layout_parsed_pages
+                    totals["layout_reused_pages"] += parsed.layout_reused_pages
+                totals["reused_pages"] += counts["reused_pages"]
+                totals["reparsed_pages"] += counts["reparsed_pages"]
                 totals["added"] += counts["added"]
                 totals["duplicates"] += counts["duplicate"]
                 totals["sections"] += counts["sections"]
@@ -600,6 +1041,7 @@ def index_selection(database: Path, sources: Path, selection: Path, ocr_fallback
                 else:
                     progress_callback(item_number, len(selected), item["file_name"])
         if reconcile:
+            _collect_unreferenced_chunk_contents(conn)
             if totals["added"] or locations_changed:
                 conn.execute("UPDATE app_metadata SET value=CAST(value AS INTEGER)+1 WHERE key='index_revision'")
             conn.commit()
@@ -615,6 +1057,7 @@ def index_selection(database: Path, sources: Path, selection: Path, ocr_fallback
                 progress_callback(*progress)
     finally:
         conn.close()
+    totals["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 3)
     totals["issues"] = issues
     return totals
 
@@ -626,8 +1069,11 @@ def _query_terms(query: str) -> list[str]:
 
 
 def search_or(database: Path, query: str, limit: int = 5, source_type: str | None = None,
-              readonly: bool = True, principal_id: str = "local-dev") -> list[dict[str, Any]]:
+              readonly: bool = True, principal_id: str = "local-dev",
+              principal_tenant_id: str | None = None) -> list[dict[str, Any]]:
     """Return lexical candidates matching any query token, ordered by FTS5 BM25."""
+    if limit <= 0:
+        return []
     terms = _query_terms(query)
     if not terms:
         return []
@@ -642,11 +1088,11 @@ def search_or(database: Path, query: str, limit: int = 5, source_type: str | Non
             "p.paper_id,v.sha256,v.parse_status,l.absolute_path,"
             "bm25(chunks_fts,0,4.0,2.0,1.0) AS bm25_score "
             "FROM chunks_fts JOIN chunks c ON c.chunk_id=chunks_fts.chunk_id "
-            "JOIN paper_versions v ON v.version_id=c.version_id JOIN papers p ON p.paper_id=v.paper_id "
+            "JOIN paper_versions v ON v.version_id=c.version_id JOIN collections col ON col.collection_id=v.collection_id "
+            "JOIN papers p ON p.paper_id=v.paper_id "
             "JOIN source_locations l ON l.version_id=v.version_id "
-            "WHERE chunks_fts MATCH ? AND EXISTS (SELECT 1 FROM collections col "
-            "WHERE col.collection_id=v.collection_id AND col.owner_id=?)")
-        params: list[Any] = [or_query, principal_id]
+            "WHERE chunks_fts MATCH ? AND " + collection_read_predicate("col"))
+        params: list[Any] = [or_query, *collection_read_params(principal_id, principal_tenant_id)]
         if source_type:
             sql += " AND c.source_type=?"
             params.append(source_type)
@@ -676,8 +1122,65 @@ def search_or(database: Path, query: str, limit: int = 5, source_type: str | Non
         conn.close()
 
 
+def search_content_shadow(database: Path, query: str, limit: int = 5,
+                          source_type: str | None = None,
+                          principal_id: str = "local-dev",
+                          principal_tenant_id: str | None = None) -> list[dict[str, Any]]:
+    """Read additive content FTS through version mappings; legacy search remains active."""
+    if limit <= 0:
+        return []
+    terms = _query_terms(query)
+    if not terms:
+        return []
+    fts_terms = [('"' + term.replace('"', '""') + '"*'
+                  if term.isascii() and term.isalpha() and len(term) >= 4 else
+                  '"' + term.replace('"', '""') + '"') for term in terms]
+    match_query = "body : (" + " OR ".join(fts_terms) + ")"
+    conn = open_database(database, readonly=True)
+    try:
+        sql = (
+            "SELECT c.chunk_id,c.version_id,c.source_type,c.title,c.section_title,c.page_number,c.text_origin,c.body,"
+            "p.paper_id,v.sha256,v.parse_status,l.absolute_path,bm25(content_fts,0,1.0) AS shadow_score "
+            "FROM content_fts JOIN chunk_contents cc ON cc.content_id=content_fts.content_id "
+            "JOIN version_chunk_map m ON m.content_id=cc.content_id "
+            "JOIN chunks c ON c.chunk_id=m.chunk_id AND c.version_id=m.version_id "
+            "JOIN paper_versions v ON v.version_id=m.version_id JOIN collections col ON col.collection_id=v.collection_id "
+            "JOIN papers p ON p.paper_id=v.paper_id "
+            "JOIN source_locations l ON l.version_id=v.version_id "
+            "WHERE content_fts MATCH ? AND " + collection_read_predicate("col"))
+        params: list[Any] = [match_query, *collection_read_params(principal_id, principal_tenant_id)]
+        if source_type:
+            sql += " AND c.source_type=?"
+            params.append(source_type)
+        sql += " ORDER BY shadow_score,c.chunk_id LIMIT ?"
+        params.append(max(1, limit) * 4)
+        rows = conn.execute(sql, params).fetchall()
+        results: list[dict[str, Any]] = []
+        seen: set[tuple[str, int | None, str]] = set()
+        for row in rows:
+            identity = (row["sha256"], row["page_number"], row["body"])
+            if identity in seen:
+                continue
+            seen.add(identity)
+            results.append({
+                "paper_id": row["paper_id"], "version_id": row["version_id"], "sha256": row["sha256"],
+                "source_type": row["source_type"], "title": row["title"], "section": row["section_title"],
+                "pdf_page": row["page_number"], "path": row["absolute_path"],
+                "parse_status": row["parse_status"], "text_origin": row["text_origin"],
+                "rank_score": -float(row["shadow_score"]), "text": row["body"], "chunk_id": row["chunk_id"],
+            })
+            if len(results) >= limit:
+                break
+        return results
+    finally:
+        conn.close()
+
+
 def search(database: Path, query: str, limit: int = 5, source_type: str | None = None,
-           readonly: bool = True, principal_id: str = "local-dev") -> list[dict[str, Any]]:
+           readonly: bool = True, principal_id: str = "local-dev",
+           principal_tenant_id: str | None = None) -> list[dict[str, Any]]:
+    if limit <= 0:
+        return []
     terms = _query_terms(query)
     if not terms:
         return []
@@ -689,12 +1192,12 @@ def search(database: Path, query: str, limit: int = 5, source_type: str | None =
             sql = (
                 "SELECT c.chunk_id,c.version_id,c.source_type,c.title,c.section_title,c.page_number,c.text_origin,c.body,"
                 "p.paper_id,v.sha256,v.parse_status,l.absolute_path FROM version_dois d "
-                "JOIN paper_versions v ON v.version_id=d.version_id JOIN papers p ON p.paper_id=v.paper_id "
+                "JOIN paper_versions v ON v.version_id=d.version_id JOIN collections col ON col.collection_id=v.collection_id "
+                "JOIN papers p ON p.paper_id=v.paper_id "
                 "JOIN chunks c ON c.version_id=v.version_id JOIN source_locations l ON l.version_id=v.version_id "
-                "WHERE d.doi=? AND EXISTS (SELECT 1 FROM collections col "
-                "WHERE col.collection_id=v.collection_id AND col.owner_id=?)"
+                "WHERE d.doi=? AND " + collection_read_predicate("col")
             )
-            params: list[Any] = [exact_doi, principal_id]
+            params: list[Any] = [exact_doi, *collection_read_params(principal_id, principal_tenant_id)]
             if source_type:
                 sql += " AND c.source_type=?"
                 params.append(source_type)
@@ -722,12 +1225,12 @@ def search(database: Path, query: str, limit: int = 5, source_type: str | None =
             "p.paper_id,p.title_candidate,v.sha256,v.parse_status,l.absolute_path,"
             "bm25(chunks_fts,0,4.0,2.0,1.0) AS bm25_score "
             "FROM chunks_fts JOIN chunks c ON c.chunk_id=chunks_fts.chunk_id "
-            "JOIN paper_versions v ON v.version_id=c.version_id JOIN papers p ON p.paper_id=v.paper_id "
+            "JOIN paper_versions v ON v.version_id=c.version_id JOIN collections col ON col.collection_id=v.collection_id "
+            "JOIN papers p ON p.paper_id=v.paper_id "
             "JOIN source_locations l ON l.version_id=v.version_id "
-            "WHERE chunks_fts MATCH ? AND EXISTS (SELECT 1 FROM collections col "
-            "WHERE col.collection_id=v.collection_id AND col.owner_id=?)"
+            "WHERE chunks_fts MATCH ? AND " + collection_read_predicate("col")
         )
-        params: list[Any] = [and_query, principal_id]
+        params: list[Any] = [and_query, *collection_read_params(principal_id, principal_tenant_id)]
         filtered_sql = sql
         if source_type:
             filtered_sql += " AND c.source_type=?"
@@ -736,7 +1239,7 @@ def search(database: Path, query: str, limit: int = 5, source_type: str | None =
         params.append(max(1, limit) * 4)
         rows = conn.execute(filtered_sql, params).fetchall()
         if not rows and len(terms) > 1:
-            fallback_params: list[Any] = [or_query, principal_id]
+            fallback_params: list[Any] = [or_query, *collection_read_params(principal_id, principal_tenant_id)]
             if source_type:
                 fallback_params.append(source_type)
             fallback_params.append(max(1, limit) * 4)
@@ -748,12 +1251,12 @@ def search(database: Path, query: str, limit: int = 5, source_type: str | None =
             title_sql = (
                 "SELECT c.chunk_id,c.version_id,c.source_type,c.title,c.section_title,c.page_number,c.text_origin,c.body,"
                 "p.paper_id,p.title_candidate,v.sha256,v.parse_status,l.absolute_path "
-                "FROM paper_versions v JOIN papers p ON p.paper_id=v.paper_id "
+                "FROM paper_versions v JOIN collections col ON col.collection_id=v.collection_id "
+                "JOIN papers p ON p.paper_id=v.paper_id "
                 "JOIN chunks c ON c.version_id=v.version_id JOIN source_locations l ON l.version_id=v.version_id "
-                f"WHERE {title_filter} AND EXISTS (SELECT 1 FROM collections col "
-                "WHERE col.collection_id=v.collection_id AND col.owner_id=?)"
+                f"WHERE {title_filter} AND " + collection_read_predicate("col")
             )
-            title_params: list[Any] = [*title_terms, principal_id]
+            title_params: list[Any] = [*title_terms, *collection_read_params(principal_id, principal_tenant_id)]
             if source_type:
                 title_sql += " AND c.source_type=?"
                 title_params.append(source_type)

@@ -8,7 +8,7 @@ S0–S5 已完成。最终产品体验与证据边界见 [产品契约](docs/pro
 
 更高难度的 P14 诊断集覆盖多步数值推导、跨文献证据聚合、统计结论边界和拒答；其真实模型结果及逐题复核见 [P14 评测记录](docs/learning/stage-P14-hard-evaluation-20261023.md)。
 
-2026-12 增补 P14-01/P14-07 检索侧回归：从 P14 manifest 哈希绑定的四份一页合成 PDF 建隔离索引；BM25 与扩展 BM25 均在 top-5 找到目标文档，所需上下文词项齐全。报告只保存排名、页码、上下文哈希和耗时；这不验证证据引文是否完整，也不代表答案正确。运行 `python scripts/evaluate_p14_retrieval_context.py`；模型调用为 0。结果见 [P14 检索上下文报告](reports/p14-retrieval-context-2026-12-01.json)。
+2026-12 P14-01/P14-07 retrieval-only 回归只用 manifest 绑定的四份一页合成 PDF。BM25 与扩展 BM25 对两题各自 top-5 找到目标文档，所需上下文词项齐全。持久复跑命令：`python scripts/evaluate_p14_retrieval_context.py --work-dir .tmp/p14-retrieval-2026-12-07-persistent-v2 --output reports/p14-retrieval-context-2026-12-07-persistent-v2.json`。`--work-dir` 必须是 `.tmp/` 下唯一新目录，索引、selection 与 config 会保留；报告只含排名、页码、上下文哈希和耗时，标记 `synthetic_only=true`、`model_calls=0`、答案/拒答准确率未评。检索上下文不代表证据引用完整或端到端答题正确。结果见 [P14 持久检索报告](reports/p14-retrieval-context-2026-12-07-persistent-v2.json)。
 
 2026-12-02 对冻结 P14 全部 12 题运行 BM25/扩展 BM25 Recall@5/10。原扩展 BM25 的预期引文 Recall@5/10 为 84.21%/89.47%，top-10 完整证据覆盖 7/9 个可回答题。检索报告不测答案或拒答正确性；旧 QA 报告显示 P14-01 可答却在 synthesis/review 阶段拒答，P14-02 已回答且覆盖完整。P14-01 的生成遗漏与审查误拒无法由现有记录区分。P14-07 原题当时缺一条引文。详见 [P14 全集检索复核](docs/learning/p14-full-retrieval-context-2026-12-02.md) 与[逐题报告](reports/p14-full-retrieval-context-2026-12-02.json)。
 
@@ -26,6 +26,8 @@ S0–S5 已完成。最终产品体验与证据边界见 [产品契约](docs/pro
 
 PT3 合成验收集已冻结，含 2 篇人工构造 PDF 和 6 道新题。冻结清单在 `evals/pt3-synthetic-manifest-20261023.json`；生成器会拒绝覆盖现有冻结文件。模型评测脚本仅索引这两份合成 PDF，并将请求费用写入去重后的本地总账。结果和逐题复核见 [PT3 记录](docs/learning/stage-PT3.md)，演示步骤见 [五分钟演示](docs/demo-5-minutes.md)。
 
+2026-12-07 对已揭盲 PT5–PT14 公开开发集（50 题、59 证据槽）完成固定 top-50 候选下的 9 组 RRF 权重/k 消融，使用本地 BGE 缓存，外部调用为 0。现有默认 2:1、k=60 没有被其他配置在页与短语 Recall@5/10 上全面胜出，故默认不变；实验只评价检索，不代表答案或拒答质量。逐槽报告和结论见 [PT-2 记录](docs/learning/stage-PT2.md) 与 `.tmp/pt5-pt14-rrf-fusion-20261207-a1/rrf-fusion.json`。
+
 PT4 补齐配置来源版本对账、过期索引清理和证据覆盖显示；本机 Web 与 MCP 仍是单用户。PT5/PT6 收录 6 篇 CC BY 4.0 官方出版者 PDF，两个按论文隔离的 6 题诊断组均有 manifest 与页级哈希。PT6 首轮结果显示，找到目标页不等于检索到完整引文。详情见 [PT4](docs/learning/stage-PT4.md)、[PT5](docs/learning/stage-PT5.md)和 [PT6](docs/learning/stage-PT6.md)。
 
 PT-4 的合成一键演示和离线回归命令见 [PT-4 离线复现与演示](docs/learning/pt4-offline-demo-20261115.md)。它只验证索引生命周期、ACL、引用页和导出边界，不代表 PT-1–PT-3 验收。
@@ -36,9 +38,9 @@ PT-3 两题 synthetic-only 四臂复现命令：`.\.venv\Scripts\python.exe scri
 
 2026-12-03 runner v2 把 fake Reflect 作为独立第四臂；引用核验是跨臂共同指标。三题报告：[合成四臂结果](evals/pt-synthetic-four-arm-2026-12-03.json)。只验证合成控制路径，真实模型 rerank/Reflect 指标仍为 `not_measured`。
 
-方案四臂、四项指标和两条坏例的证据矩阵见[升级验收矩阵](docs/learning/pt-upgrade-acceptance-matrix-2026-12-03.md)：当前只有三题合成合同跑满四臂；16/50 题公开开发集均只跑三种检索臂；P14-01/P14-07 的证据路径改动均已无模型同题复测，生成答案仍未复测。
+方案四臂、四项指标和两条坏例的证据矩阵见[升级验收矩阵](docs/learning/pt-upgrade-acceptance-matrix-2026-12-03.md)。后续证据更新：15 题公开开发集已完成四臂真实生成，见下方 PT15 记录；P14-01 已做修复后同题模型复测，P14-07 仅验证检索覆盖。当前没有独立语义准确率；P14-07 生成答案未复测。原矩阵保留为当时快照，不代表当前最新状态。
 
-2026-12-03 完成 15 题公开开发集四臂真实生成：220 次请求、费用上界 `$0.09414054`；项目 cap `$1.50`，累计上界 `$0.53421816`，余 `$0.96578184`。四臂 model-reported 完整回答率均为 0/13；正确拒答均为 2/2。此完整率不是独立语义准确率。27 条历史请求仍保留未归属标记，但成本已按完整主快照计入，未知成本 0、未结预留 0；账本允许请求。P14-01/P14-07 的证据路径均已修复但生成回答未复测。详见[15题四臂记录](docs/learning/pt15-public-four-arm-model-2026-12-03.md)和[机器报告](reports/pt15-public-four-arm-model-2026-12-03.json)。
+2026-12-03 完成 15 题公开开发集四臂真实生成：220 次请求、费用上界 `$0.09414054`；项目 cap `$1.50`，累计上界 `$0.53421816`，余 `$0.96578184`。四臂 model-reported 完整回答率均为 0/13；正确拒答均为 2/2。此完整率不是独立语义准确率。27 条历史请求仍保留未归属标记，但成本已按完整主快照计入，未知成本 0、未结预留 0；账本允许请求。P14-01 已完成修复后同题模型复测；P14-07 仅完成检索复测。详见[15题四臂记录](docs/learning/pt15-public-four-arm-model-2026-12-03.md)和[机器报告](reports/pt15-public-four-arm-model-2026-12-03.json)。
 
 2026-12-03 单人来源核验集含 15 题、12 份 CC BY 4.0 PDF、13 道可答、2 道预期拒答；16 条登记证据短引均通过来源/页码匹配，答案语义未独立复核。离线 BM25/BGE/RRF 页 Recall@5 为 56.25%/62.50%/62.50%。真实四臂生成结果见上方记录；样本是公开开发集，不是盲测，不能外推到生产或未见题。
 
@@ -74,6 +76,14 @@ py -3.12 -m venv .venv
 
 检索命令支持 `--mode bm25|vector|hybrid|bge|hybrid_bge|hybrid_bge_wide|hybrid_bge_rerank`；LLM rerank 需要配置 OpenAI-compatible model。页面排序实验可用 `python -m papertrail.evaluate --compare --modes hybrid_bge_wide hybrid_bge_rerank ...`。当前保持默认 `bm25`。需要重建潜在向量索引时使用 `python -m papertrail vector-build`。可用 `python -m papertrail index --ocr-fallback ...` 对低文本 PDF 页尝试本机 Tesseract OCR；OCR 文本会标为派生内容，不可直接作为引用。
 
+2026-12-07 增加 schema v6 页指纹、缓存版面块、内容寻址 chunk 和版本映射；旧数据库可回填，旧 FTS 仍为主检索，内容级 FTS 仅影子对照。每页布局 SHA 覆盖块类型、边界框、文本 span 几何/样式、图像尺寸与哈希、页面几何及矢量绘图，捕获文本相同但布局变化；因此每次换版仍提取 PDF 字典和绘图作指纹。布局、文本 SHA、解析器版本、section 前态均匹配时复用解析块并跳过 splitter；布局变化重解析并重建该页 chunk。为兼容旧检索仍创建新版本 chunk 映射及旧 FTS 行。合成布局、删除原子性与现有迁移/S1/ACL/生命周期/S3 相关套件共 97 项测试通过。索引换版事务失败保持所有旧/新 FTS、page maps、共享内容与 revision 原样；删除也同步清理证据，向量工件靠 revision 在下次查询惰性重建。真实库 parity、并发迁移及备份回滚仍未验证。详见[页内容迁移记录](docs/learning/page-content-migration-2026-12-07.md)。
+
+父子上下文通过已授权 child hit 的 section/page chunks 回捞；跨页 section 只取 child 所在物理页块，并随生成上下文携带同 version 的 SHA、页码和 section ID。租户 ACL 在上下文读取时再次校验；不可定位 child 或缺上下文时安全退回 child 引文。parent context 是补充材料，citation quote 始终来自经 SHA/页码验证的 child chunk；表格/公式窗口仍受字符上限约束，不证明 PDF 抽取完整性。
+
+后台索引任务终态的 `progress.index_summary` 保留页复用、重解析、版面解析和耗时聚合数；不暴露文件名、路径或 issue 内容。纯合成合同测试验证状态 API 保留统计。
+
+2026-12-07 离线回归边界：页级增量、布局变更、换版/删除事务回滚、BM25/向量 ACL 前置过滤、父子上下文页码/SHA/租户隔离均有合成测试；本轮安全套件 **104 passed**。单文档增量写入中断也保持旧索引、两套 FTS、共享内容和 revision 原样。测试目录有 P14 检索-only 测试，但 runner 会创建并自动清理临时目录，本轮因保留文件要求未运行；P14 full/evidence-path 测试会加载冻结 gold，本轮未运行。当前没有 `test_pt15*` 专用模块，PT15 历史报告不是本轮回归证明。故本轮不声称 P14/PT15 数据重放或质量复验。
+
 本机只读 MCP stdio 演示可用 `python -m papertrail mcp --db .local/papertrail.sqlite3 --allow-local-dev-principal` 显式启动。提供 `search_papers`、`get_evidence`、文献元数据资源和原文页资源；工具与资源直读共用集合 ACL，证据调用会重新校验 PDF SHA-256。未注入可信 Principal 时，MCP 工具和资源操作默认拒绝；演示开关只使用固定 `local-dev` 身份，不提供多租户身份认证。个人笔记不会进入 MCP 搜索。
 
 可选本机生成需先启动本机 Ollama 并准备模型，再设置 `PAPERTRAIL_LLM_MODEL`；服务只连接 `PAPERTRAIL_OLLAMA_URL`（默认 loopback `http://127.0.0.1:11434`），没有云端回退。生成 claim 会引用已校验的原文页，并经本机模型逐条审查；模型不可用或没有支持证据时拒答。请把 LLM 支持性判断视为审查信号，不等同于人工核验。
@@ -87,3 +97,11 @@ S4 使用 `python -m papertrail compare --db .local/papertrail.sqlite3 --topic "
 启动本机演示工作台：`python -m papertrail web --db .local/papertrail.sqlite3 --sources configs/sources.example.yaml --selection configs/s1-pilot.jsonl --allow-local-dev-principal`，再打开 `http://127.0.0.1:5000`。演示开关仅在 loopback 请求中生效，并让所有请求共享固定 `local-dev` 身份。没有服务端 Principal provider 时，请求默认返回 401；请求 header、query 或 body 不能声明身份。工作数据保存在 `.local/`。
 
 `PRINCIPAL_PROVIDER` 必须由可信服务端认证集成注入。项目当前未接入生产 SSO/认证中间件；本机演示身份不构成生产身份或多租户隔离。
+
+2026-12-07 ACL 扩展：集合现支持 `tenant_id` 和 `owner/editor/reader` 成员级别；旧库迁移保留原 `owner_id`，并为现有集合补 owner 成员记录。BM25/FTS、向量、BGE、直接证据读取、MCP 资源、文档列表及 QA 父上下文都在候选返回前检查成员与租户。`Principal` 的租户必须由可信服务端 provider 提供；项目仍未实现生产认证。SQLite 合成隔离测试覆盖 owner 兼容、reader/editor 授权、跨租户拒绝和召回前过滤；真实身份系统、多租户线上部署及备份恢复尚未验证。
+
+2026-12-07 公开 50 题/30 篇 PT5–PT14 开发集复跑（报告 `f26d23a188334e8eab24b1cc159945e8`）：45 道可答题、59 个证据槽。page Recall@5/10：BM25 54.2373%/67.7966%，BGE 40.6780%/45.7627%，混合 59.3220%/69.4915%；P95 检索延迟分别为 132.685/117.891/216.491 ms。该公开开发集已揭盲；结果仅为 retrieval-only，不是答案准确率或拒答准确率，也不构成独立测试集或生产延迟结论。外部模型调用为 0。详见[本次 50 题复跑报告](reports/pt5-pt14-public-50-retest-f26d23a188334e8eab24b1cc159945e8.json)。
+
+2026-12-07 对已揭盲公开 50 题/30 篇开发集补做脱敏 evidence-slot 诊断：59/59 条目标短引都存在于解析页和索引 chunk，30/30 来源版本均向评测 principal 开放；hybrid@5 的 24 个漏页来自候选召回/融合排序层。BGE/RRF 同分排序现以 chunk ID 稳定打破；三臂全量复跑与此前页/短语 Recall 数值完全一致，因此只证明确定性，不代表召回改善。逐槽输出只含短哈希 ID 和 rank，未含题面/gold；报告保留在 `.tmp/pt5-pt14-public-50-slot-diagnostic-20261207-a311/slot-diagnostic.json`，外部模型调用 0。样本已揭盲，仅作开发诊断。
+
+2026-12-07 另对已揭盲 50 题开发集做 hybrid RRF pool10/20/50 消融。pool50 与原 59 槽结果一致；pool10/20 页 Recall@5 较低，短语 @5 略高但 @10 较低，指标互有取舍，默认候选池保持 50。外部模型调用 0，仅使用本地 BGE；逐槽哈希诊断见 `.tmp/pt5-pt14-candidate-depth-ablation-20261207-cc7/candidate-depth.json`，详细边界见 [PT-2 记录](docs/learning/stage-PT2.md)。

@@ -40,7 +40,7 @@ def test_wide_page_search_expands_same_candidate_pool_and_deduplicates(monkeypat
             {"sha256": "a" * 64, "pdf_page": 1, "chunk_id": "a2", "text_origin": "native_text"},
             {"sha256": "b" * 64, "pdf_page": 2, "chunk_id": "b2", "text_origin": "native_text"}]
 
-    def search(_db, _query, limit, *_args):
+    def search(_db, _query, limit, *_args, **_kwargs):
         seen["candidate_chunks"] = limit
         return rows
 

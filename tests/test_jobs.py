@@ -44,7 +44,9 @@ def test_recovered_upload_job_keeps_retry_inputs_until_terminal_state(tmp_path, 
         assert attempts[-1] == (True, True)
         if len(attempts) == 1:
             raise RuntimeError("synthetic transient failure")
-        return {"issues": []}
+        return {"issues": [], "selected": 1, "reused_pages": 3, "reparsed_pages": 1,
+                "layout_reused_pages": 3, "layout_parsed_pages": 1,
+                "elapsed_ms": 12.5, "source_path": "must-not-escape"}
 
     import papertrail.s1_index as indexer
     monkeypatch.setattr(indexer, "index_selection", index_selection)
@@ -55,6 +57,12 @@ def test_recovered_upload_job_keeps_retry_inputs_until_terminal_state(tmp_path, 
 
     job = jobs.get_job(database, job_id)
     assert job["state"] == "succeeded"
+    assert job["progress"]["index_summary"] == {
+        "selected": 1, "reused_pages": 3, "reparsed_pages": 1,
+        "layout_reused_pages": 3, "layout_parsed_pages": 1,
+        "elapsed_ms": 12.5, "issue_count": 0,
+    }
+    assert "source_path" not in job["progress"]["index_summary"]
     assert attempts == [(True, True), (True, True)]
     upload = list_uploads(database)[0]
     assert upload["state"] == "indexed"
@@ -143,3 +151,12 @@ def test_recover_jobs_emits_only_for_running_to_queued_transition(tmp_path, monk
     assert rows[0]["resumed_count"] == 1
     from papertrail.run_manifest import validate_trace_event
     assert validate_trace_event(rows[0]) == []
+
+
+def test_index_result_summary_accepts_only_aggregate_numeric_fields():
+    summary = jobs._index_result_summary({
+        "reused_pages": 2, "reparsed_pages": 1, "elapsed_ms": 4.25,
+        "selected": True, "file_name": "private-name.pdf", "issues": [{"detail": "source text"}],
+    })
+    assert summary == {"reused_pages": 2, "reparsed_pages": 1,
+                       "elapsed_ms": 4.25, "issue_count": 1}

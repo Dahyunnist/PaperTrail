@@ -36,9 +36,11 @@ def _validate_limit(limit: int) -> None:
 
 
 def _expanded_bm25_search(database: Path, query: str, limit: int,
-                          source_type: str | None, principal_id: str = "local-dev") -> list[dict[str, Any]]:
+                          source_type: str | None, principal_id: str = "local-dev",
+                          principal_tenant_id: str | None = None) -> list[dict[str, Any]]:
     pool_size = max(limit * 4, 20)
-    exact = bm25_search(database, query, pool_size, source_type, principal_id=principal_id)
+    exact = bm25_search(database, query, pool_size, source_type, principal_id=principal_id,
+                        principal_tenant_id=principal_tenant_id)
     query_terms = re.findall(r"[\w]+", query.casefold())
     count_median_comparison = (
         any(term in {"count", "counts", "number", "sample", "size"} for term in query_terms)
@@ -51,10 +53,10 @@ def _expanded_bm25_search(database: Path, query: str, limit: int,
     )) if count_median_comparison else [])
     terms.extend(synonym for synonym in synonym_terms if synonym not in terms)
     expanded = bm25_or_search(database, " ".join(terms), pool_size, source_type,
-                              principal_id=principal_id) if terms else []
+                          principal_id=principal_id, principal_tenant_id=principal_tenant_id) if terms else []
     combined: dict[str, dict[str, Any]] = {}
     synonym_hits = (bm25_or_search(database, " ".join(synonym_terms), pool_size, source_type,
-                                   principal_id=principal_id) if synonym_terms else [])
+                                   principal_id=principal_id, principal_tenant_id=principal_tenant_id) if synonym_terms else [])
     for rows, weight, signal in ((exact, 2.0, "bm25_and"), (expanded, 1.0, "bm25_or"),
                                  (synonym_hits, 0.5, "bm25_synonym")):
         chunk_rows = []
@@ -165,12 +167,13 @@ def _load_index(database: Path, artifact: Path) -> dict[str, Any]:
 
 def vector_search(database: Path, query: str, limit: int = 5,
                   source_type: str | None = None,
-                  artifact: Path | None = None, principal_id: str = "local-dev") -> list[dict[str, Any]]:
+                  artifact: Path | None = None, principal_id: str = "local-dev",
+                  principal_tenant_id: str | None = None) -> list[dict[str, Any]]:
     _validate_limit(limit)
     if not query.strip():
         return []
     _, np, _, _, normalize = _vector_dependencies()
-    allowed = authorized_version_ids(database, principal_id)
+    allowed = authorized_version_ids(database, principal_id, principal_tenant_id)
     if not allowed:
         return []
     artifact = artifact or database.with_name(database.stem + ".vectors.joblib")
@@ -208,10 +211,13 @@ def vector_search(database: Path, query: str, limit: int = 5,
 def hybrid_search(database: Path, query: str, limit: int = 5,
                   source_type: str | None = None, rrf_k: int = 60,
                   bm25_weight: float = 2.0, vector_weight: float = 0.5,
-                  artifact: Path | None = None, principal_id: str = "local-dev") -> list[dict[str, Any]]:
+                  artifact: Path | None = None, principal_id: str = "local-dev",
+                  principal_tenant_id: str | None = None) -> list[dict[str, Any]]:
     _validate_limit(limit)
-    lexical = bm25_search(database, query, max(limit * 4, 20), source_type, principal_id=principal_id)
-    latent = vector_search(database, query, max(limit * 4, 20), source_type, artifact, principal_id)
+    lexical = bm25_search(database, query, max(limit * 4, 20), source_type, principal_id=principal_id,
+                          principal_tenant_id=principal_tenant_id)
+    latent = vector_search(database, query, max(limit * 4, 20), source_type, artifact, principal_id,
+                           principal_tenant_id)
     combined: dict[str, dict[str, Any]] = {}
     for ranked, weight in ((lexical, bm25_weight), (latent, vector_weight)):
         for rank, row in enumerate(ranked, 1):
@@ -225,17 +231,20 @@ def hybrid_search(database: Path, query: str, limit: int = 5,
 
 def retrieve(database: Path, query: str, limit: int = 5,
              source_type: str | None = None, mode: str = "bm25",
-             artifact: Path | None = None, principal_id: str = "local-dev") -> list[dict[str, Any]]:
+             artifact: Path | None = None, principal_id: str = "local-dev",
+             principal_tenant_id: str | None = None) -> list[dict[str, Any]]:
     _validate_limit(limit)
     if mode in {"bm25", "bm25_expanded", "vector", "hybrid"}:
         if mode == "bm25":
-            rows = bm25_search(database, query, limit, source_type, principal_id=principal_id)
+            rows = bm25_search(database, query, limit, source_type, principal_id=principal_id,
+                               principal_tenant_id=principal_tenant_id)
         elif mode == "bm25_expanded":
-            rows = _expanded_bm25_search(database, query, limit, source_type, principal_id)
+            rows = _expanded_bm25_search(database, query, limit, source_type, principal_id, principal_tenant_id)
         elif mode == "vector":
-            rows = vector_search(database, query, limit, source_type, artifact, principal_id)
+            rows = vector_search(database, query, limit, source_type, artifact, principal_id, principal_tenant_id)
         else:
-            rows = hybrid_search(database, query, limit, source_type, artifact=artifact, principal_id=principal_id)
+            rows = hybrid_search(database, query, limit, source_type, artifact=artifact, principal_id=principal_id,
+                                 principal_tenant_id=principal_tenant_id)
     elif mode in {"bge", "hybrid_bge", "hybrid_bge_wide", "hybrid_bge_dense_rerank", "hybrid_bge_rerank"}:
         from .semantic import (bge_search, hybrid_bge_search, hybrid_bge_wide_search,
                                hybrid_bge_dense_rerank_search, llm_rerank_search)
@@ -243,7 +252,8 @@ def retrieve(database: Path, query: str, limit: int = 5,
               "hybrid_bge_wide": hybrid_bge_wide_search,
               "hybrid_bge_dense_rerank": hybrid_bge_dense_rerank_search,
               "hybrid_bge_rerank": llm_rerank_search}[mode]
-        rows = fn(database, query, limit, source_type, artifact, principal_id)
+        rows = fn(database, query, limit, source_type, artifact, principal_id,
+                  principal_tenant_id=principal_tenant_id)
     else:
         raise ValueError(f"未知检索模式：{mode}")
     source_status: dict[tuple[str, str], bool] = {}

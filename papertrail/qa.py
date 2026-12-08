@@ -17,6 +17,7 @@ from typing import Any
 import fitz
 
 from .audit import _hash
+from .acl_sql import collection_read_params, collection_read_predicate
 from .gold import _normalize_excerpt
 from .retrieval import QUESTION_STOPWORDS, retrieve
 from .s1_index import open_database
@@ -47,6 +48,133 @@ def _requires_multi_fact_source_evidence(question: str) -> bool:
         {"count", "counts", "number", "sample", "size", "rate", "rates",
          "percentage", "percent", "amount", "estimate", "estimated"}))
     return distributive and aggregate and quantitative
+
+
+def _parent_context_window(parent_text: str, child_text: str, max_chars: int) -> str:
+    if (not isinstance(max_chars, int) or isinstance(max_chars, bool) or max_chars <= 0
+            or not child_text):
+        return ""
+    child_start = parent_text.find(child_text)
+    if child_start < 0:
+        return ""
+    child_end = child_start + len(child_text)
+    start = max(0, child_end - max_chars // 2)
+    end = min(len(parent_text), start + max_chars)
+    start = max(0, end - max_chars)
+
+    atomic: list[tuple[int, int]] = []
+    formula = re.compile(
+        r"\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|"
+        r"\\begin\{(?P<env>[A-Za-z*]+)\}[\s\S]*?\\end\{(?P=env)\}"
+    )
+    atomic.extend(match.span() for match in formula.finditer(parent_text))
+    lines = parent_text.splitlines(keepends=True)
+    offset = 0
+    table_start = None
+    table_end = 0
+    table_rows = 0
+    for line in lines:
+        content = line.rstrip("\r\n")
+        pipe_positions = [index for index, char in enumerate(content) if char == "|"]
+        is_pipe_row = len(pipe_positions) >= 2
+        is_tab_row = "\t" in content and len(content.split("\t")) >= 3
+        is_row = is_pipe_row or is_tab_row
+        if is_row:
+            if table_start is None:
+                table_start = offset + (pipe_positions[0] if is_pipe_row else 0)
+                table_rows = 0
+            table_rows += 1
+            table_end = offset + (pipe_positions[-1] + 1 if is_pipe_row else len(line))
+        elif table_start is not None:
+            if table_rows >= 2:
+                atomic.append((table_start, table_end))
+            table_start = None
+            table_rows = 0
+        offset += len(line)
+    if table_start is not None and table_rows >= 2:
+        atomic.append((table_start, table_end))
+
+    changed = True
+    while changed:
+        changed = False
+        for block_start, block_end in atomic:
+            if block_start < end and block_end > start:
+                new_start = min(start, block_start)
+                new_end = max(end, block_end)
+                if (new_start, new_end) != (start, end):
+                    start, end = new_start, new_end
+                    changed = True
+                if end - start > max_chars:
+                    return ""
+    return parent_text[start:end]
+
+
+def _attach_parent_context(database: Path, rows: list[dict[str, Any]], principal_id: str,
+                           principal_tenant_id: str | None = None,
+                           *, max_chars: int = 1200) -> None:
+    """Attach a bounded parent-section window to already-authorized child hits."""
+    for row in rows:
+        row.pop("parent_context", None)
+    chunk_ids = list(dict.fromkeys(row.get("chunk_id") for row in rows
+                                   if isinstance(row.get("chunk_id"), str)))
+    if not chunk_ids:
+        return
+    conn = open_database(database, readonly=True)
+    try:
+        conn.execute("PRAGMA query_only=ON")
+        contexts: dict[str, tuple[str, str, dict[str, Any]]] = {}
+        for offset in range(0, len(chunk_ids), 400):
+            batch = chunk_ids[offset:offset + 400]
+            placeholders = ",".join("?" for _ in batch)
+            found = conn.execute(
+                "SELECT c.chunk_id,c.body,c.version_id,c.section_id,c.page_number,"
+                "s.parent_text,s.page_start,s.page_end,v.sha256 FROM chunks c "
+                "JOIN sections s ON s.section_id=c.section_id "
+                "JOIN paper_versions v ON v.version_id=c.version_id "
+                "JOIN collections col ON col.collection_id=v.collection_id "
+                f"WHERE c.chunk_id IN ({placeholders}) AND " + collection_read_predicate("col"),
+                (*batch, *collection_read_params(principal_id, principal_tenant_id)),
+            ).fetchall()
+            for hit in found:
+                page_number = hit["page_number"]
+                if not isinstance(page_number, int):
+                    continue
+                if hit["page_start"] == page_number and hit["page_end"] == page_number:
+                    parent_text = hit["parent_text"]
+                    scope = "single_page_section"
+                else:
+                    page_chunks = conn.execute(
+                        "SELECT c.block_index,c.piece_index,c.body FROM chunks c "
+                        "JOIN paper_versions v ON v.version_id=c.version_id "
+                        "JOIN collections col ON col.collection_id=v.collection_id "
+                        "WHERE c.version_id=? AND c.section_id=? AND c.page_number=? AND " + collection_read_predicate("col") + " "
+                        "ORDER BY c.block_index,c.piece_index",
+                        (hit["version_id"], hit["section_id"], page_number,
+                         *collection_read_params(principal_id, principal_tenant_id)),
+                    ).fetchall()
+                    page_blocks: list[list[str]] = []
+                    last_block = None
+                    for part in page_chunks:
+                        if part["block_index"] != last_block:
+                            page_blocks.append([])
+                            last_block = part["block_index"]
+                        page_blocks[-1].append(part["body"])
+                    parent_text = "\n".join("\n".join(parts) for parts in page_blocks)
+                    scope = "page_chunks"
+                reference = {"version_id": hit["version_id"], "sha256": hit["sha256"],
+                             "page": page_number, "section_id": hit["section_id"], "scope": scope}
+                contexts[hit["chunk_id"]] = (hit["body"], parent_text, reference)
+    finally:
+        conn.close()
+    for row in rows:
+        match = contexts.get(row.get("chunk_id"))
+        if not match:
+            continue
+        child_text, parent_text, parent_reference = match
+        context = _parent_context_window(parent_text, child_text, max_chars)
+        if context:
+            row["parent_context"] = context
+            row["parent_context_ref"] = parent_reference
 
 
 def _plan_subquestions(question: str, model: str) -> dict[str, Any]:
@@ -399,9 +527,18 @@ def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
         if not quote:
             break
         title = item["title"][:100] if hosted else item["title"][:300]
-        sources.append({"id": index, "title": title, "page": item["pdf_page"], "quote": quote,
-                        "subquestion_ids": item.get("subquestion_ids", [])})
-        remaining -= len(quote) + len(title) + 40
+        parent_context = item.get("parent_context", "")
+        context_limit = 500 if hosted else 900
+        parent_budget = min(context_limit, max(0, remaining - len(quote) - len(title) - 40))
+        if len(parent_context) > parent_budget:
+            parent_context = _parent_context_window(parent_context, quote, parent_budget)
+        source = {"id": index, "title": title, "page": item["pdf_page"], "quote": quote,
+                  "subquestion_ids": item.get("subquestion_ids", [])}
+        if parent_context:
+            source["parent_context"] = parent_context
+            source["parent_context_ref"] = item.get("parent_context_ref")
+        sources.append(source)
+        remaining -= len(quote) + len(title) + len(parent_context) + 40
     output_claim = {"text": "string", "evidence_ids": [0]}
     if decomposed:
         output_claim["subquestion_ids"] = [0]
@@ -605,7 +742,7 @@ def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
 def _ask(database: Path, question: str, conversation_id: str | None = None,
         limit: int = 5, mode: str = "bm25", generate: bool = True,
         artifact: Path | None = None, principal_id: str = "local-dev",
-        reflect_enabled: bool = True) -> dict[str, Any]:
+        reflect_enabled: bool = True, principal_tenant_id: str | None = None) -> dict[str, Any]:
     question = question.strip()
     if not question:
         raise ValueError("问题不能为空")
@@ -647,7 +784,7 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
             search_queries, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
         per_query_rows = [retrieve(database, query, max(limit * 4, 12),
                                    source_type="original_pdf", mode=search_mode, artifact=artifact,
-                                   principal_id=principal_id)
+                                   principal_id=principal_id, principal_tenant_id=principal_tenant_id)
                           for query in search_queries]
         result_rows: list[dict[str, Any]] = []
         row_by_chunk: dict[str, dict[str, Any]] = {}
@@ -701,7 +838,7 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
                 screen_question, result_rows, model,
                 lambda query, count: retrieve(database, query, count,
                     source_type="original_pdf", mode=search_mode, artifact=artifact,
-                    principal_id=principal_id),
+                    principal_id=principal_id, principal_tenant_id=principal_tenant_id),
                 max(limit * 4, 12), enabled=reflect_enabled)
             result_rows = reflected["rows"]
             screen = reflected["screen"]
@@ -721,7 +858,7 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
                     if reflect_enabled and not relevant_ids:
                         focused = retrieve(database, subquestion, max(limit * 4, 12),
                                            source_type="original_pdf", mode=search_mode, artifact=artifact,
-                                           principal_id=principal_id)
+                                           principal_id=principal_id, principal_tenant_id=principal_tenant_id)
                         by_chunk = {row["chunk_id"]: row for row in result_rows}
                         focused_rows = []
                         for incoming in focused:
@@ -753,6 +890,7 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
         retrieval_pages = [(row["sha256"], row["pdf_page"]) for row in result_rows]
         screen_selected_pages = [(row["sha256"], row["pdf_page"]) for row in result_rows
                                  if row["chunk_id"] in screen.get("selected_chunk_ids", set())]
+    _attach_parent_context(database, result_rows, principal_id, principal_tenant_id)
     page_cache: dict[tuple[str, int, str], str] = {}
     evidence: list[dict[str, Any]] = []
     seen: set[tuple[str, int, str]] = set()
@@ -841,6 +979,8 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
             "paper_id": row["paper_id"], "version_id": row["version_id"],
             "sha256": row["sha256"], "pdf_page": row["pdf_page"],
             "chunk_id": row["chunk_id"], "quote": quote,
+            "parent_context": row.get("parent_context", ""),
+            "parent_context_ref": row.get("parent_context_ref"),
             "parser_version": version_meta.get(row["version_id"]),
             "title": row["title"], "relevance_score": row["rank_score"],
             "path": row["path"], "text_origin": "native_text",
@@ -1082,14 +1222,14 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
 def ask(database: Path, question: str, conversation_id: str | None = None,
         limit: int = 5, mode: str = "bm25", generate: bool = True,
         artifact: Path | None = None, principal_id: str = "local-dev",
-        reflect_enabled: bool = True) -> dict[str, Any]:
+        reflect_enabled: bool = True, principal_tenant_id: str | None = None) -> dict[str, Any]:
     from .trace import bind_trace, emit, reset_trace
     token = bind_trace()
     try:
         with model_turn_budget() as budget:
             try:
                 result = _ask(database, question, conversation_id, limit, mode, generate, artifact,
-                              principal_id, reflect_enabled)
+                              principal_id, reflect_enabled, principal_tenant_id)
             except Exception:
                 if generate:
                     emit("generation.completed", status="failed")
