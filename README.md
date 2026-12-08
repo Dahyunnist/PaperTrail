@@ -10,6 +10,8 @@ S0–S5 已完成。最终产品体验与证据边界见 [产品契约](docs/pro
 
 2026-12 P14-01/P14-07 retrieval-only 回归只用 manifest 绑定的四份一页合成 PDF。BM25 与扩展 BM25 对两题各自 top-5 找到目标文档，所需上下文词项齐全。持久复跑命令：`python scripts/evaluate_p14_retrieval_context.py --work-dir .tmp/p14-retrieval-2026-12-07-persistent-v2 --output reports/p14-retrieval-context-2026-12-07-persistent-v2.json`。`--work-dir` 必须是 `.tmp/` 下唯一新目录，索引、selection 与 config 会保留；报告只含排名、页码、上下文哈希和耗时，标记 `synthetic_only=true`、`model_calls=0`、答案/拒答准确率未评。检索上下文不代表证据引用完整或端到端答题正确。结果见 [P14 持久检索报告](reports/p14-retrieval-context-2026-12-07-persistent-v2.json)。
 
+2026-12-08 对已暴露 PT15 六题做 post-hoc、retrieval-only BM25 检索诊断：五道可答题共六个目标证据页，@5/@10 均命中 4/6 页，4/5 题证据页完整；不可答题未用于拒答评分，模型调用为 0。原 PDF 哈希、数据库完整性及表行数匹配，但本地 PT15 SQLite SHA-256 与预登记值不符；诊断在保留的索引副本上完成，不能当冻结数据复跑或无退化证明。缺同口径历史召回基线；答案正确率、拒答正确率与语义准确率未测。报告和迁移副本：[PT15 post-hoc 诊断](reports/pt15-posthoc-retrieval-2026-12-08.json)。
+
 2026-12-02 对冻结 P14 全部 12 题运行 BM25/扩展 BM25 Recall@5/10。原扩展 BM25 的预期引文 Recall@5/10 为 84.21%/89.47%，top-10 完整证据覆盖 7/9 个可回答题。检索报告不测答案或拒答正确性；旧 QA 报告显示 P14-01 可答却在 synthesis/review 阶段拒答，P14-02 已回答且覆盖完整。P14-01 的生成遗漏与审查误拒无法由现有记录区分。P14-07 原题当时缺一条引文。详见 [P14 全集检索复核](docs/learning/p14-full-retrieval-context-2026-12-02.md) 与[逐题报告](reports/p14-full-retrieval-context-2026-12-02.json)。
 
 2026-12-03 将通用计数/中位数同题扩展加入扩展 BM25；不读取题号或 gold。冻结 P14 复核显示 P14-07 top-5 证据从 2/3 升到 3/3；全题 Recall@5 从 84.21% 升至 89.47%，完整证据覆盖从 6/9 升至 7/9。模型调用为 0。它只修复 P14-07 检索覆盖，不代表答案正确率或端到端 QA 已闭环；P14-01 的 synthesis/review 误拒仍未修复。详见[同题修复记录](docs/learning/p14-synonym-repair-2026-12-03.md)与[机器报告](reports/p14-full-retrieval-context-synonym-repair-2026-12-03.json)。

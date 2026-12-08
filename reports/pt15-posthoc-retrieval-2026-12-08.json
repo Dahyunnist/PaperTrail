@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "artifact_type": "pt15_posthoc_retrieval_only_diagnostic",
+  "status": "completed",
+  "created_at_utc": "2026-12-08T12:13:31.528617+00:00",
+  "run_id": "9a46e90ff94c4f02a0638b817616c0b6",
+  "dataset_role": "previously exposed holdout; posthoc, not blind",
+  "question_count": 6,
+  "answerable_question_count": 5,
+  "unanswerable_question_count": 1,
+  "model_calls": 0,
+  "preregistration_gold_hash_match": true,
+  "source_pdf_hashes_match": {
+    "research-with-humans.pdf": true,
+    "measuring-data-rot.pdf": true,
+    "working-with-other-peoples-code.pdf": true
+  },
+  "source_database_integrity_check": "ok",
+  "source_database_counts": {
+    "papers": 3,
+    "paper_versions": 3,
+    "sections": 159,
+    "chunks": 559,
+    "source_locations": 3
+  },
+  "source_database_preregistered_sha256": "a93863be3298b786110fa4a1c85b57c2b0f23ad0a18351d1a8e6a0bee0c1610e",
+  "source_database_actual_sha256": "49878ed3e4b7a1a7976db148ec062d2278c4ae9679e7103924f0ceb594ef3313",
+  "source_database_hash_match": false,
+  "migrated_database_copy_sha256": "3732e85d855f3c9d9053225ae838cda3f2cffdc515f9cda6846b901520c11e56",
+  "page_recall_at_5": 0.666667,
+  "page_recall_at_10": 0.666667,
+  "complete_evidence_questions_at_5": 4,
+  "complete_evidence_questions_at_10": 4,
+  "gold_page_total": 6,
+  "historical_comparable_retrieval_baseline_available": false,
+  "not_measured": [
+    "answer correctness",
+    "refusal correctness",
+    "semantic accuracy",
+    "paired non-regression against historical retrieval metrics"
+  ],
+  "cases": [
+    {
+      "question_id": "PT15-01",
+      "expected_pages": 1,
+      "page_ranks_at_10": [
+        1
+      ],
+      "hits_at_5": 1,
+      "hits_at_10": 1,
+      "complete_at_5": true,
+      "complete_at_10": true
+    },
+    {
+      "question_id": "PT15-03",
+      "expected_pages": 1,
+      "page_ranks_at_10": [
+        2
+      ],
+      "hits_at_5": 1,
+      "hits_at_10": 1,
+      "complete_at_5": true,
+      "complete_at_10": true
+    },
+    {
+      "question_id": "PT15-04",
+      "expected_pages": 1,
+      "page_ranks_at_10": [
+        1
+      ],
+      "hits_at_5": 1,
+      "hits_at_10": 1,
+      "complete_at_5": true,
+      "complete_at_10": true
+    },
+    {
+      "question_id": "PT15-05",
+      "expected_pages": 1,
+      "page_ranks_at_10": [
+        1
+      ],
+      "hits_at_5": 1,
+      "hits_at_10": 1,
+      "complete_at_5": true,
+      "complete_at_10": true
+    },
+    {
+      "question_id": "PT15-06",
+      "expected_pages": 2,
+      "page_ranks_at_10": [
+        null,
+        null
+      ],
+      "hits_at_5": 0,
+      "hits_at_10": 0,
+      "complete_at_5": false,
+      "complete_at_10": false
+    }
+  ],
+  "preserved_work_dir": ".tmp\\pt15-posthoc-retrieval-9a46e90ff94c4f02a0638b817616c0b6"
+}
