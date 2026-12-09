@@ -58,3 +58,15 @@ $base = ".tmp\final-synthetic-audit-20261207-<唯一值>"
 ```
 
 结果：**104 passed**，`git diff --check` 通过。P14 full/evidence-path 与 PT15 专项数据回归未执行；前者读取 gold，后者仓库无专用测试模块。本轮仅确认已有测试合同与历史状态，不宣称 P14/PT15 数据重放或质量复验。
+
+## 无 PyMuPDF 企业检索合成集成回归（2026-12-09）
+
+新增 `tests/test_no_pdf_enterprise_e2e.py`，以合成 Markdown、临时 SQLite 和解析器适配器验证页级复用：同 SHA 文档由既有无解析测试覆盖；修订版本只重切变更页，未变页复用 content ID。另一用例把高排名外部文档与低排名授权文档放入同一 FTS 查询，`limit=1` 仍返回授权候选；再验证同租户 parent context 可回捞，错租户与 stale version ID 不附加父上下文。测试无 PDF/PyMuPDF、gold 或模型依赖。
+
+复跑命令：
+
+```powershell
+D:\Anaconda3\envs\NN\python.exe -m pytest tests/test_no_pdf_enterprise_e2e.py tests/test_incremental_noop_index.py tests/test_fts_zero_limit.py -q --basetemp .tmp\no-pdf-e2e-final-20261209-b1 -p no:cacheprovider
+```
+
+结果：**10 passed**；`git diff --check` 通过。此回归仅证明合成 Markdown/parser-adapter 与临时 SQLite 合同，不覆盖真实 PDF 布局、真实语料内容、完整公开 50 题重跑、P14/PT15 答案准确率、真实 LLM 或生产认证。未读取私人 PDF/gold，未调用模型；已有临时目录未清理。

@@ -14,8 +14,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import fitz
-
 from .audit import _hash
 from .acl_sql import collection_read_params, collection_read_predicate
 from .gold import _normalize_excerpt
@@ -171,6 +169,10 @@ def _attach_parent_context(database: Path, rows: list[dict[str, Any]], principal
         if not match:
             continue
         child_text, parent_text, parent_reference = match
+        if (row.get("version_id") != parent_reference["version_id"]
+                or row.get("sha256") != parent_reference["sha256"]
+                or row.get("pdf_page") != parent_reference["page"]):
+            continue
         context = _parent_context_window(parent_text, child_text, max_chars)
         if context:
             row["parent_context"] = context
@@ -249,6 +251,8 @@ def _validate_quote(path: str, sha256: str, page_number: int, quote: str,
         return False
     key = (path, page_number, sha256)
     if key not in page_cache:
+        import fitz
+
         with fitz.open(source) as doc:
             if page_number < 1 or page_number > doc.page_count:
                 return False

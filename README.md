@@ -109,3 +109,5 @@ S4 使用 `python -m papertrail compare --db .local/papertrail.sqlite3 --topic "
 2026-12-07 对已揭盲公开 50 题/30 篇开发集补做脱敏 evidence-slot 诊断：59/59 条目标短引都存在于解析页和索引 chunk，30/30 来源版本均向评测 principal 开放；hybrid@5 的 24 个漏页来自候选召回/融合排序层。BGE/RRF 同分排序现以 chunk ID 稳定打破；三臂全量复跑与此前页/短语 Recall 数值完全一致，因此只证明确定性，不代表召回改善。逐槽输出只含短哈希 ID 和 rank，未含题面/gold；报告保留在 `.tmp/pt5-pt14-public-50-slot-diagnostic-20261207-a311/slot-diagnostic.json`，外部模型调用 0。样本已揭盲，仅作开发诊断。
 
 2026-12-07 另对已揭盲 50 题开发集做 hybrid RRF pool10/20/50 消融。pool50 与原 59 槽结果一致；pool10/20 页 Recall@5 较低，短语 @5 略高但 @10 较低，指标互有取舍，默认候选池保持 50。外部模型调用 0，仅使用本地 BGE；逐槽哈希诊断见 `.tmp/pt5-pt14-candidate-depth-ablation-20261207-cc7/candidate-depth.json`，详细边界见 [PT-2 记录](docs/learning/stage-PT2.md)。
+
+2026-12-09 新增无 PyMuPDF 的合成检索集成回归：10 项通过。测试覆盖变更页与未变页复用、同 SHA 无解析、SQLite FTS ACL 在 top-k 前过滤、同租户 parent context 回捞，以及错租户/stale version 拒绝。命令、范围与限制见[中文学习记录](docs/learning/page-content-migration-2026-12-07.md#无-pymupdf-企业检索合成集成回归2026-12-09)。此结果不代表真实 PDF、完整 50 题、P14/PT15 答案准确率或真实 LLM 能力；未读取私人 PDF/gold，模型调用为 0。
