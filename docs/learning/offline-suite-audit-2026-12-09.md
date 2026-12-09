@@ -23,8 +23,8 @@
 - 首次使用 `D:\Anaconda3\envs\NN\python.exe` 收集测试时，29 个模块因缺少 `fitz` 或 `flask` 导入失败，测试未启动。未安装依赖。
 - 随后一次未排除的全套运行得到 441 passed、1 skipped，但包含 `test_gold_schema_and_evidence_pointers_without_opening_source_pdfs`；该测试读取 `evals/gold.jsonl`。此运行不作为遵守本轮“不读 gold”边界的验收证据。之后以排除整个 `tests/test_gold.py` 的命令完成合规复跑。此前读取已发生，不能撤销；未检查或复制文件内容。
 - `.tmp/offline-full-20261209/pytest.log` 保留首轮运行日志；`.tmp/offline-full-safe-20261209/` 与 `.tmp/offline-focused-20261209/` 保留合规复跑日志和测试产物。没有删除或覆盖已有临时目录。
-- 文件名盘点显示 P14 challenge manifest/gold、P14 retrieval questions 和既有报告路径存在；本轮不打开其内容。全套测试执行了仓库现有 P14 合成/公开测试，但没有进行新的 P14 质量评测或生成准确率统计。
-- 文件名盘点显示 PT15 的登记、报告、heldout gold 清单及 fixture PDF 路径存在；本轮没有读取其内容。仓库没有 `test_pt15*` 专项测试模块；本轮不声称 PT15 数据重放或回归通过。
+- P14 challenge retrieval 测试通过 runner 本地读取 `evals/p14-challenge-gold-20261023.jsonl`，并读取 `evals/p13-synthetic/` 下由 manifest 绑定的合成 PDF；这些是合成 retrieval-only 测试输入，不是私人文献。该测试没有发送 gold/PDF，也不计算答案或拒答准确率。P14 retrieval question 文件与既有报告只做路径盘点，没有打开。
+- 文件名盘点显示 PT15 的登记、报告、heldout gold 清单及 fixture PDF 路径存在；本轮只查看路径名，没有读取其内容。仓库没有 `test_pt15*` 专项测试模块；本轮不声称 PT15 数据重放或回归通过。
 - 第一条全套命令只因测试代码使用 mock/provider seam 运行；本轮没有主动调用网络或外部模型。增量索引、ACL、父上下文及合成 P14-like 测试均通过上述 82 项聚焦套件。
 
 ## 未覆盖
