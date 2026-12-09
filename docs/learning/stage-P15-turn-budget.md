@@ -9,6 +9,9 @@
 - `model_turn_budget()` 用 `ContextVar` 为一次 `ask()` 建立隔离计数，避免并发请求共享计数。
 - 所有 `chat_json()` 调用先预留预算，再触达 Ollama 或托管模型。
 - 每轮最多 16 次调用；托管模型按最坏输入/输出估价，每轮最多预留 0.05 美元。
+- `provider_request_budget()` 为整次评测共享原子计数；所有并发 QA turn 共用同一上限，超限在 provider transport 前拒绝。
+- PT15 runner 可用 `--max-provider-requests N` 设运行级硬上限；未设置时保留旧行为。计划预留按 `N × 2400 字符单请求峰值` 计算，报告同时保留预留调用数、账本实耗请求数、峰值费用预留与实际费用。
+- runner 将完整问答标为 `completed`，将部分答案标为 `partial`，将预算阻断标为 `budget_blocked`；不把后二者纳入完整答案/拒答分母。遇到 Reflect 后续请求被挡，Reflect 标为 `budget_blocked`，答案不标完整。
 - 已预留预算不因请求失败而退回，避免失败重试绕过上限。
 - 结果带 `model_budget`，便于检查调用次数与预留额。
 
@@ -18,4 +21,6 @@
 
 ## 验收
 
-测试验证第 17 次模型调用在网络请求前被拒绝；托管调用测试继续验证全局账本与密钥脱敏。
+测试验证第 17 次模型调用在网络请求前被拒绝；运行级测试验证 60 请求并发不会越限、重复调用在越限后不进入 fake transport、Reflect 二次筛选被阻断时标为不完整。托管调用测试继续验证全局账本与密钥脱敏。
+
+本轮仅 fake provider/transport；没有读取 gold、PDF 或账本，没有调用真实模型。`--max-provider-requests` 是运行上限，不会放宽账本、单轮 16 次调用或每轮费用限制。

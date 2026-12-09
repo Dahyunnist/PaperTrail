@@ -19,7 +19,8 @@ from .acl_sql import collection_read_params, collection_read_predicate
 from .gold import _normalize_excerpt
 from .retrieval import QUESTION_STOPWORDS, retrieve
 from .s1_index import open_database
-from .local_llm import ModelResponseTruncated, chat_json, configured_model, model_turn_budget
+from .local_llm import (ModelResponseTruncated, ProviderRequestBudgetExceeded, chat_json,
+                        configured_model, model_turn_budget, provider_request_budget_snapshot)
 
 COMPLEX_QUERY_MARKERS = ("跨论文", "比较", "对比", "相比", "相较", "区别", "关系", "差异", "冲突", "矛盾", "不同版本", "多跳", "分别", "结合",
                          "across papers", "compare", "versus", "conflict", "contradict", "different versions",
@@ -487,7 +488,14 @@ def _reflect_evidence(question: str, rows: list[dict[str, Any]], model: str,
                       screen_fn: Any = None) -> dict[str, Any]:
     """Screen evidence and optionally run one focused retrieval as a separate Reflect arm."""
     screen_fn = screen_fn or _screen_evidence
-    first = screen_fn(question, rows, model)
+    try:
+        first = screen_fn(question, rows, model)
+    except ProviderRequestBudgetExceeded:
+        first = {"relevant_ids": [], "targeted_query": "", "sufficient": False, "usage": {},
+                 "selected_chunk_ids": set(),
+                 "reflect": {"enabled": enabled, "attempted": False, "focused_count": 0,
+                             "outcome": "budget_blocked"}}
+        return {"rows": rows, "screen": first, "usage": {}}
     selected = {rows[index]["chunk_id"] for index in first["relevant_ids"]}
     first["selected_chunk_ids"] = selected
     first["reflect"] = {"enabled": enabled, "attempted": False,
@@ -507,7 +515,12 @@ def _reflect_evidence(question: str, rows: list[dict[str, Any]], model: str,
         first["reflect"]["outcome"] = "no_results"
         return {"rows": rows, "screen": first, "usage": first["usage"]}
 
-    second = screen_fn(question, focused, model)
+    try:
+        second = screen_fn(question, focused, model)
+    except ProviderRequestBudgetExceeded:
+        first["sufficient"] = False
+        first["reflect"]["outcome"] = "budget_blocked"
+        return {"rows": rows, "screen": first, "usage": first["usage"]}
     first["usage"] = _add_usage(first["usage"], second["usage"])
     selected.update(focused[index]["chunk_id"] for index in second["relevant_ids"])
     first["selected_chunk_ids"] = selected
@@ -1022,7 +1035,11 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
     missing_subquestions = list(subquestions) if len(subquestions) > 1 else []
     missing_evidence_subquestions = (_missing_evidence_subquestions(evidence, subquestions)
                                      if len(subquestions) > 1 else [])
-    if model and evidence:
+    reflect_budget_blocked = bool(screen and
+                                   screen.get("reflect", {}).get("outcome") == "budget_blocked")
+    if model and evidence and reflect_budget_blocked:
+        synthesis_error = "Run-level provider-request budget reached; synthesis was not retried"
+    elif model and evidence:
         prompt_chars = len(question) + sum(len(item["quote"][:700]) for item in evidence)
         try:
             if len(subquestions) > 1:
@@ -1239,6 +1256,7 @@ def ask(database: Path, question: str, conversation_id: str | None = None,
                     emit("generation.completed", status="failed")
                 raise
             result["model_budget"] = {**budget, "reserved_usd": round(budget["reserved_usd"], 8)}
+            result["model_budget"]["run_provider_requests"] = provider_request_budget_snapshot()
             if result.get("model_name"):
                 emit("generation.completed", model_id=result["model_name"], status="passed")
             return result

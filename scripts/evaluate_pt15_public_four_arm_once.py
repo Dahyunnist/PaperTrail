@@ -24,7 +24,7 @@ except ImportError:
     load_dotenv = None
 
 from papertrail import qa
-from papertrail.local_llm import _max_request_cost
+from papertrail.local_llm import _max_request_cost, provider_request_budget
 from papertrail.synthetic_eval import read_deepseek_balance_usd
 
 MANIFEST = ROOT / "evals/pt-single-person-public-dev-2026-12-03.json"
@@ -138,11 +138,59 @@ def _ledger_snapshot(path: Path) -> tuple[int, float, int, int]:
             sum(int(row.get("completion_tokens") or 0) for row in rows))
 
 
+def _positive_request_cap(value: str) -> int:
+    parsed = int(value)
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return parsed
+
+
+def _classify_arm(rows: list[dict], question_count: int) -> str:
+    states = {row.get("evaluation_state") for row in rows}
+    if "budget_blocked" in states:
+        return "budget_blocked"
+    if "partial" in states:
+        return "partial"
+    if len(rows) == question_count and states == {"completed"}:
+        return "completed"
+    return "incomplete"
+
+
+def _classify_run(arm_states: set[str], *, stop_reason: str | None = None,
+                  incomplete: bool = False) -> str:
+    if "budget_blocked" in arm_states or stop_reason == "max_provider_requests_reached":
+        return "budget_blocked"
+    if "partial" in arm_states:
+        return "partial"
+    if not incomplete and arm_states and arm_states == {"completed"}:
+        return "completed"
+    return "incomplete"
+
+
+def _run_budget_report(max_requests: int | None, reserved_requests: int,
+                       actual_requests: int, reserved_usd: float,
+                       actual_spend_usd: float) -> dict:
+    return {"max_provider_requests": max_requests,
+            "reserved_provider_requests": reserved_requests,
+            "actual_provider_requests": actual_requests,
+            "peak_cost_reserve_usd": round(reserved_usd, 8),
+            "actual_spend_usd": round(actual_spend_usd, 8),
+            "limit_reached": max_requests is not None and reserved_requests >= max_requests}
+
+
+def _request_cap_reserve(max_requests: int | None, remaining_cap_usd: float) -> float:
+    if max_requests is None:
+        return round(remaining_cap_usd, 8)
+    return round(max_requests * _max_request_cost(2_400), 8)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preflight-only", action="store_true")
     mode.add_argument("--execute", action="store_true")
+    parser.add_argument("--max-provider-requests", type=_positive_request_cap, default=None,
+                        help="hard run-level request cap; each request after the cap is blocked before transport")
     parser.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER)
     parser.add_argument("--resume", action="store_true",
                         help="continue only arms with zero requests and zero cost in the prior report")
@@ -165,15 +213,15 @@ def main() -> int:
     spent = float(ledger["spent_upper_bound_usd"])
     cap = min(PROJECT_CAP_USD, float(ledger["cap_usd"]))
     remaining = round(cap - spent, 8)
-    # Peak-cost gate reserves one full model turn per question and arm, with the
-    # 16-call per-turn ceiling applied dynamically by the persistent ledger.
-    reserve = remaining
+    # Preserve legacy full-remaining-cap reservation unless a run-level request cap is set.
+    reserve = _request_cap_reserve(args.max_provider_requests, remaining)
     preflight = _preflight(ledger_path, reserve)
     plan = {"dataset_manifest_sha256": _sha(MANIFEST.read_bytes()),
             "question_ids_sha256": ids_sha, "public_gold_sha256": gold_hashes,
             "question_count": len(items), "answerable": 13, "expected_refusal": 2,
             "arms": ARMS, "model": "deepseek-flash", "ledger_sha256": _sha(ledger_path.read_bytes()),
             "reserve_usd": reserve, "project_cap_usd": cap,
+            "max_provider_requests": args.max_provider_requests,
             "max_request_cost_usd": round(_max_request_cost(2400), 8),
             "gold_sent_to_provider": False, "private_documents_included": False}
     plan_sha = _sha(json.dumps(plan, ensure_ascii=False, sort_keys=True,
@@ -181,7 +229,10 @@ def main() -> int:
     if args.preflight_only:
         print(json.dumps({**preflight, "plan_sha256": plan_sha,
                           "question_count": len(items), "arm_count": len(ARMS),
-                          "reserve_usd": reserve, "inference_calls": 0}, sort_keys=True))
+                          "reserve_usd": reserve,
+                          "max_provider_requests": args.max_provider_requests,
+                          "max_request_cost_usd": round(_max_request_cost(2_400), 8),
+                          "inference_calls": 0}, sort_keys=True))
         return 0
 
     if args.resume:
@@ -200,7 +251,10 @@ def main() -> int:
                   "question_count": 15, "answerable_questions": 13, "expected_refusals": 2,
                   "arms": {}, "outbound_excludes_gold_and_private_documents": True,
                   "accuracy_metric": "model-reported complete-answer rate; not independent semantic accuracy",
-                  "budget_start_usd": spent, "budget_cap_usd": cap}
+                  "budget_start_usd": spent, "budget_cap_usd": cap,
+                  "max_provider_requests": args.max_provider_requests,
+                  "peak_cost_reserve_usd": reserve,
+                  "actual_spend_usd": 0.0}
 
     os.environ["PAPERTRAIL_LLM_PROVIDER"] = "openai-compatible"
     os.environ["PAPERTRAIL_LLM_MODEL"] = "deepseek-flash"
@@ -208,8 +262,11 @@ def main() -> int:
     os.environ["PAPERTRAIL_LLM_BUDGET_USD"] = str(cap)
     initial = _ledger_snapshot(ledger_path)
     starting_spend = float(report.get("budget_start_usd", initial[1]))
+    request_budget = {"max_provider_requests": args.max_provider_requests,
+                      "reserved_requests": 0}
     try:
-        with tempfile.TemporaryDirectory(prefix="pt15-four-arm-", dir=ROOT / ".tmp") as temp_name:
+        with provider_request_budget(args.max_provider_requests) as request_budget, \
+                tempfile.TemporaryDirectory(prefix="pt15-four-arm-", dir=ROOT / ".tmp") as temp_name:
             db_root = Path(temp_name)
             for group in GROUPS:
                 shutil.copy2(ROOT / ".local" / f"{group}-development.sqlite3",
@@ -219,7 +276,7 @@ def main() -> int:
                 if arm_name in report["arms"]:
                     previous = report["arms"][arm_name]
                     old_rows = previous.get("question_results", [])
-                    if len(old_rows) == len(items) and all(row.get("status") != "request_error" for row in old_rows):
+                    if previous.get("status") == "completed" and len(old_rows) == len(items):
                         continue
                     retryable = (len(old_rows) == 1 and old_rows[0].get("status") == "request_error"
                                  and old_rows[0].get("request_count") == 0
@@ -230,6 +287,7 @@ def main() -> int:
                 arm_rows = []
                 for item in items:
                     before = _ledger_snapshot(ledger_path)
+                    reserved_before = request_budget["reserved_requests"]
                     started = time.perf_counter()
                     try:
                         result = qa.ask(db_root / f"{item['_group']}-development.sqlite3",
@@ -242,6 +300,10 @@ def main() -> int:
                         citations = [claim.get("evidence", {}) for claim in claims]
                         gold_pages = {(row["sha256"], row["pdf_page"]) for row in item.get("evidence", [])}
                         cited_pages = {(row.get("sha256"), row.get("pdf_page")) for row in citations}
+                        completion = result.get("completion_state")
+                        evaluation_state = ("budget_blocked" if completion == "budget_blocked" else
+                                            "partial" if completion == "partial" or
+                                            result.get("status") == "generated_partial" else "completed")
                         row = {"id": item["id"], "expected_refusal": bool(item["abstain"]),
                                "answered": answered,
                                "correct_refusal": bool(item["abstain"] and not answered
@@ -250,6 +312,7 @@ def main() -> int:
                                "expected_page_cited": bool(gold_pages & cited_pages),
                                "status": result.get("status"),
                                "completion_state": result.get("completion_state"),
+                               "evaluation_state": evaluation_state,
                                "latency_ms": round((time.perf_counter() - started) * 1000, 2)}
                     except Exception as exc:
                         after_error = _json(ledger_path)
@@ -257,23 +320,41 @@ def main() -> int:
                                          for r in after_error.get("requests", []))
                         row = {"id": item["id"], "expected_refusal": bool(item["abstain"]),
                                "status": "request_error", "error_type": type(exc).__name__,
+                               "evaluation_state": "incomplete",
                                "unresolved_usage": unresolved,
                                "latency_ms": round((time.perf_counter() - started) * 1000, 2)}
                         abort = True
                     after = _ledger_snapshot(ledger_path)
                     row["request_count"] = after[0] - before[0]
+                    row["provider_requests_reserved"] = (
+                        request_budget["reserved_requests"] - reserved_before)
                     row["cost_upper_bound_usd"] = round(after[1] - before[1], 8)
                     row["prompt_tokens"] = after[2] - before[2]
                     row["completion_tokens"] = after[3] - before[3]
                     arm_rows.append(row)
                     if abort:
                         break
-                completed = [row for row in arm_rows if row["status"] != "request_error"]
+                    is_last_question = item is items[-1]
+                    is_last_arm = arm_name == next(reversed(ARMS))
+                    if (args.max_provider_requests is not None
+                            and request_budget["reserved_requests"] >= args.max_provider_requests
+                            and not (is_last_question and is_last_arm)):
+                        abort = True
+                        report["stop_reason"] = "max_provider_requests_reached"
+                        break
+                completed = [row for row in arm_rows if row.get("evaluation_state") == "completed"]
+                budget_blocked_rows = [row for row in arm_rows
+                                       if row.get("evaluation_state") == "budget_blocked"]
+                partial_rows = [row for row in arm_rows if row.get("evaluation_state") == "partial"]
                 answers = [row for row in completed if not row["expected_refusal"]]
                 refusals = [row for row in completed if row["expected_refusal"]]
                 arm_cost = round(sum(row["cost_upper_bound_usd"] for row in arm_rows), 8)
                 report["arms"][arm_name] = {
-                    "completed_questions": len(completed), "request_errors": len(arm_rows) - len(completed),
+                    "status": _classify_arm(arm_rows, len(items)),
+                    "completed_questions": len(completed),
+                    "partial_questions": len(partial_rows),
+                    "budget_blocked_questions": len(budget_blocked_rows),
+                    "request_errors": sum(row.get("evaluation_state") == "incomplete" for row in arm_rows),
                     "answerable_questions": len(answers), "answered_rate": round(
                         sum(row["answered"] for row in answers) / len(answers), 4) if answers else None,
                     "model_reported_complete_answer_rate": round(
@@ -294,20 +375,25 @@ def main() -> int:
                 report["budget_spent_usd"] = current[1]
                 report["cost_upper_bound_usd"] = round(current[1] - starting_spend, 8)
                 report["inference_requests"] = sum(int(arm.get("requests", 0)) for arm in report["arms"].values())
+                report["request_budget"] = _run_budget_report(
+                    args.max_provider_requests, request_budget["reserved_requests"],
+                    report["inference_requests"], reserve, round(current[1] - starting_spend, 8))
                 output.parent.mkdir(parents=True, exist_ok=True)
                 output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 if abort:
                     break
-            if not abort and all(
-                    len(report["arms"].get(name, {}).get("question_results", [])) == len(items)
-                    and report["arms"][name].get("request_errors") == 0 for name in ARMS):
-                report["status"] = "completed"
-            elif not abort:
-                report["status"] = "incomplete"
+            arm_states = {arm.get("status") for arm in report["arms"].values()}
+            report["status"] = _classify_run(
+                arm_states, stop_reason=report.get("stop_reason"),
+                incomplete=abort or len(arm_states) != len(ARMS))
             current = _ledger_snapshot(ledger_path)
             report["budget_spent_usd"] = current[1]
             report["cost_upper_bound_usd"] = round(current[1] - starting_spend, 8)
             report["inference_requests"] = sum(int(arm.get("requests", 0)) for arm in report["arms"].values())
+            report["actual_spend_usd"] = round(current[1] - starting_spend, 8)
+            report["request_budget"] = _run_budget_report(
+                args.max_provider_requests, request_budget["reserved_requests"],
+                report["inference_requests"], reserve, report["actual_spend_usd"])
             output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except Exception:
         report["status"] = "incomplete"
@@ -315,6 +401,12 @@ def main() -> int:
         report["budget_spent_usd"] = current[1]
         report["cost_upper_bound_usd"] = round(current[1] - starting_spend, 8)
         report["inference_requests"] = sum(int(arm.get("requests", 0)) for arm in report["arms"].values())
+        report["actual_spend_usd"] = round(current[1] - starting_spend, 8)
+        if "request_budget" not in report:
+            report["request_budget"] = _run_budget_report(
+                args.max_provider_requests,
+                request_budget["reserved_requests"],
+                report["inference_requests"], reserve, report["actual_spend_usd"])
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         raise

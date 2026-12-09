@@ -24,6 +24,12 @@ _MAX_TOKENS_PER_CHAR = 4
 _TURN_MAX_CALLS = 16
 _TURN_MAX_COST_USD = 0.05
 _turn_budget: ContextVar[dict[str, Any] | None] = ContextVar("papertrail_turn_budget", default=None)
+_provider_request_budget: ContextVar[dict[str, Any] | None] = ContextVar("papertrail_provider_request_budget", default=None)
+_REQUEST_BUDGET_LOCK = threading.Lock()
+
+
+class ProviderRequestBudgetExceeded(RuntimeError):
+    """The run-level provider request cap blocked a call before transport."""
 
 
 class ModelResponseTruncated(RuntimeError):
@@ -46,23 +52,52 @@ def model_turn_budget():
         _turn_budget.reset(token)
 
 
+@contextmanager
+def provider_request_budget(max_provider_requests: int | None = None):
+    """Share a hard provider-request cap across one run and its child QA turns."""
+    if max_provider_requests is not None and (
+            isinstance(max_provider_requests, bool) or not isinstance(max_provider_requests, int)
+            or max_provider_requests < 0):
+        raise ValueError("max_provider_requests must be a non-negative integer or None")
+    budget = {"max_provider_requests": max_provider_requests, "reserved_requests": 0}
+    token = _provider_request_budget.set(budget)
+    try:
+        yield budget
+    finally:
+        _provider_request_budget.reset(token)
+
+
+def provider_request_budget_snapshot() -> dict[str, int | None] | None:
+    budget = _provider_request_budget.get()
+    return dict(budget) if budget is not None else None
+
+
 def _reserve_turn_call(system: str, prompt: str) -> None:
     from .trace import emit
     budget = _turn_budget.get()
-    if budget is None:
-        return
-    calls = budget["calls"]
-    if calls >= _TURN_MAX_CALLS:
-        emit("budget_exceeded", budget_type="model_calls", limit=_TURN_MAX_CALLS)
-        raise RuntimeError("QA turn model-call budget reached; request blocked before sending")
+    calls = budget["calls"] if budget is not None else 0
     hosted = os.environ.get("PAPERTRAIL_LLM_PROVIDER") == "openai-compatible"
     reserve = (_max_request_cost(len(system) + len(prompt) + len("\nReturn a valid JSON object only."))
                if hosted else 0.0)
-    if budget["reserved_usd"] + reserve > _TURN_MAX_COST_USD:
-        emit("budget_exceeded", budget_type="turn_cost_usd", limit=_TURN_MAX_COST_USD)
-        raise RuntimeError("QA turn model-cost budget reached; request blocked before sending")
-    budget["calls"] += 1
-    budget["reserved_usd"] = round(budget["reserved_usd"] + reserve, 8)
+    run_budget = _provider_request_budget.get()
+    with _REQUEST_BUDGET_LOCK:
+        if run_budget is not None:
+            limit = run_budget["max_provider_requests"]
+            if limit is not None and run_budget["reserved_requests"] >= limit:
+                emit("budget_exceeded", budget_type="provider_requests", limit=limit)
+                raise ProviderRequestBudgetExceeded(
+                    "Run-level provider-request budget reached; request blocked before sending")
+        if budget is not None and calls >= _TURN_MAX_CALLS:
+            emit("budget_exceeded", budget_type="model_calls", limit=_TURN_MAX_CALLS)
+            raise RuntimeError("QA turn model-call budget reached; request blocked before sending")
+        if budget is not None and budget["reserved_usd"] + reserve > _TURN_MAX_COST_USD:
+            emit("budget_exceeded", budget_type="turn_cost_usd", limit=_TURN_MAX_COST_USD)
+            raise RuntimeError("QA turn model-cost budget reached; request blocked before sending")
+        if run_budget is not None:
+            run_budget["reserved_requests"] += 1
+        if budget is not None:
+            budget["calls"] += 1
+            budget["reserved_usd"] = round(budget["reserved_usd"] + reserve, 8)
 
 
 def configured_model() -> str | None:

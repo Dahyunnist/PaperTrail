@@ -1,0 +1,133 @@
+from __future__ import annotations
+
+import contextvars
+import argparse
+import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+
+def _fake_response():
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return json.dumps({"message": {"content": "{\"ok\":true}"}}).encode()
+
+    return Response()
+
+
+def test_run_request_cap_blocks_repeated_calls_before_transport(monkeypatch):
+    import papertrail.local_llm as llm
+
+    sent = []
+    monkeypatch.setenv("PAPERTRAIL_LLM_PROVIDER", "ollama")
+    monkeypatch.setattr(llm, "urlopen", lambda *_args, **_kwargs: (sent.append(True), _fake_response())[1])
+
+    with llm.provider_request_budget(1) as budget:
+        assert llm.chat_json("fake", "system", "first")["ok"]
+        with pytest.raises(llm.ProviderRequestBudgetExceeded, match="blocked before sending"):
+            llm.chat_json("fake", "system", "second")
+
+    assert len(sent) == 1
+    assert budget == {"max_provider_requests": 1, "reserved_requests": 1}
+
+
+def test_run_request_cap_is_atomic_under_concurrent_calls(monkeypatch):
+    import papertrail.local_llm as llm
+
+    sent = []
+    sent_lock = threading.Lock()
+
+    def fake_open(*_args, **_kwargs):
+        with sent_lock:
+            sent.append(True)
+        return _fake_response()
+
+    monkeypatch.setenv("PAPERTRAIL_LLM_PROVIDER", "ollama")
+    monkeypatch.setattr(llm, "urlopen", fake_open)
+    with llm.provider_request_budget(60) as budget:
+        contexts = [contextvars.copy_context() for _ in range(100)]
+
+        def call(context):
+            try:
+                return context.run(llm.chat_json, "fake", "system", "prompt")
+            except llm.ProviderRequestBudgetExceeded:
+                return None
+
+        with ThreadPoolExecutor(max_workers=20) as pool:
+            results = list(pool.map(call, contexts))
+
+    assert sum(result is not None for result in results) == 60
+    assert len(sent) == 60
+    assert budget["reserved_requests"] == 60
+
+
+def test_reflect_second_provider_call_blocked_as_incomplete(monkeypatch):
+    import papertrail.local_llm as llm
+    from papertrail.qa import _reflect_evidence
+
+    sent = []
+
+    def fake_provider(_model, _system, _prompt):
+        llm._reserve_turn_call("fake system", "fake prompt")
+        sent.append(True)
+        return {"ok": True}
+
+    monkeypatch.setattr(llm, "chat_json", fake_provider)
+    rows = [{"chunk_id": "child-1"}]
+    calls = []
+
+    def screen(_question, _rows, model):
+        calls.append(model)
+        llm.chat_json(model, "screen", "synthetic only")
+        return {"relevant_ids": [0], "targeted_query": "second screen",
+                "sufficient": False, "usage": {}}
+
+    with llm.provider_request_budget(1) as budget:
+        result = _reflect_evidence(
+            "synthetic question", rows, "fake-model",
+            lambda _query, _limit: [{"chunk_id": "child-2"}], 2,
+            enabled=True, screen_fn=screen)
+
+    assert sent == [True]
+    assert len(calls) == 2
+    assert result["screen"]["sufficient"] is False
+    assert result["screen"]["reflect"]["outcome"] == "budget_blocked"
+    assert result["screen"]["selected_chunk_ids"] == {"child-1"}
+    assert budget["reserved_requests"] == 1
+
+
+def test_pt15_cap_report_preserves_reserve_actual_and_partial_states():
+    from scripts.evaluate_pt15_public_four_arm_once import (
+        _classify_arm, _classify_run, _positive_request_cap, _request_cap_reserve,
+        _run_budget_report,
+    )
+
+    assert _positive_request_cap("60") == 60
+    with pytest.raises(argparse.ArgumentTypeError):
+        _positive_request_cap("0")
+    assert _classify_arm([{"evaluation_state": "partial"}], 1) == "partial"
+    assert _classify_arm([{"evaluation_state": "budget_blocked"}], 1) == "budget_blocked"
+    assert _classify_arm([{"evaluation_state": "completed"}], 1) == "completed"
+    assert _classify_run({"completed"}) == "completed"
+    assert _classify_run({"budget_blocked", "incomplete"}) == "budget_blocked"
+    assert _classify_run({"partial", "completed"}) == "partial"
+    assert _classify_run({"completed"}, incomplete=True) == "incomplete"
+    assert _request_cap_reserve(60, 1.5) == 0.36288
+    assert _request_cap_reserve(None, 1.5) == 1.5
+    summary = _run_budget_report(60, 60, 59, 0.36288, 0.271)
+    assert summary == {
+        "max_provider_requests": 60,
+        "reserved_provider_requests": 60,
+        "actual_provider_requests": 59,
+        "peak_cost_reserve_usd": 0.36288,
+        "actual_spend_usd": 0.271,
+        "limit_reached": True,
+    }
