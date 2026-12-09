@@ -111,3 +111,5 @@ S4 使用 `python -m papertrail compare --db .local/papertrail.sqlite3 --topic "
 2026-12-07 另对已揭盲 50 题开发集做 hybrid RRF pool10/20/50 消融。pool50 与原 59 槽结果一致；pool10/20 页 Recall@5 较低，短语 @5 略高但 @10 较低，指标互有取舍，默认候选池保持 50。外部模型调用 0，仅使用本地 BGE；逐槽哈希诊断见 `.tmp/pt5-pt14-candidate-depth-ablation-20261207-cc7/candidate-depth.json`，详细边界见 [PT-2 记录](docs/learning/stage-PT2.md)。
 
 2026-12-09 新增无 PyMuPDF 的合成检索集成回归：10 项通过。测试覆盖变更页与未变页复用、同 SHA 无解析、SQLite FTS ACL 在 top-k 前过滤、同租户 parent context 回捞，以及错租户/stale version 拒绝。命令、范围与限制见[中文学习记录](docs/learning/page-content-migration-2026-12-07.md#无-pymupdf-企业检索合成集成回归2026-12-09)。此结果不代表真实 PDF、完整 50 题、P14/PT15 答案准确率或真实 LLM 能力；未读取私人 PDF/gold，模型调用为 0。
+
+2026-12-09 新增 P14-01-like 合成证据保留回归：旧 page-level 去重会丢掉同页不同 chunk，当前 rerank 对三条合成必要证据保留 3/3；7 项定向测试通过。它验证 chunk 保留机制，不是原 P14 重放，也不证明答案/拒答质量。详见[合成回归记录](docs/learning/p14-synthetic-chunk-coverage-2026-12-09.md)。
