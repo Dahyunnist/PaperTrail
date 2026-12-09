@@ -22,15 +22,47 @@ def test_page_reranker_reorders_unique_pages_and_validates_ids(monkeypatch):
     assert result[0]["rerank_usage"]["prompt_eval_count"] == 8
 
 
+def test_llm_reranker_preserves_distinct_chunks_from_same_page(monkeypatch):
+    rows = [
+        {"sha256": "a" * 64, "pdf_page": 1, "chunk_id": "a1", "title": "Paper A",
+         "text": "sample count evidence", "text_origin": "native_text"},
+        {"sha256": "a" * 64, "pdf_page": 1, "chunk_id": "a2", "title": "Paper A",
+         "text": "failure rate evidence", "text_origin": "native_text"},
+        {"sha256": "b" * 64, "pdf_page": 2, "chunk_id": "b1", "title": "Paper B",
+         "text": "overall rate evidence", "text_origin": "native_text"},
+    ]
+    captured = {}
+
+    def fake_chat_json(_model, _system, user, **_kwargs):
+        import json
+        captured["user"] = json.loads(user)
+        return {"chunk_order": [1, 0, 2]}
+
+    monkeypatch.setattr(semantic, "hybrid_bge_search", lambda *_args, **_kwargs: rows)
+    monkeypatch.setattr("papertrail.local_llm.configured_model", lambda: "rerank-test")
+    monkeypatch.setattr("papertrail.local_llm.chat_json", fake_chat_json)
+
+    result = semantic.llm_rerank_search(Path("db.sqlite3"), "question", limit=3)
+
+    assert [row["chunk_id"] for row in result] == ["a2", "a1", "b1"]
+    assert [(row["sha256"], row["pdf_page"]) for row in result] == [
+        ("a" * 64, 1), ("a" * 64, 1), ("b" * 64, 2)
+    ]
+    assert [item["page"] for item in captured["user"]["chunks"]] == [1, 1, 2]
+    assert result[0]["rerank_candidate_pages"] == [
+        {"sha256": "a" * 64, "pdf_page": 1}, {"sha256": "b" * 64, "pdf_page": 2}
+    ]
+
+
 def test_page_reranker_falls_back_and_marks_invalid_order(monkeypatch):
     rows = [{"sha256": str(index) * 64, "pdf_page": 1, "chunk_id": str(index),
              "title": "Paper", "text": "evidence", "text_origin": "native_text"} for index in (1, 2)]
     monkeypatch.setattr(semantic, "hybrid_bge_search", lambda *_args, **_kwargs: rows)
     monkeypatch.setattr("papertrail.local_llm.configured_model", lambda: "rerank-test")
-    monkeypatch.setattr("papertrail.local_llm.chat_json", lambda *_args, **_kwargs: {"page_order": [0, 0]})
+    monkeypatch.setattr("papertrail.local_llm.chat_json", lambda *_args, **_kwargs: {"chunk_order": [0, 0]})
     result = semantic.llm_rerank_search(Path("db.sqlite3"), "question")
     assert len(result) == 2
-    assert result[0]["rerank_error"] == "LLM reranker returned invalid page_order"
+    assert result[0]["rerank_error"] == "LLM reranker returned invalid chunk_order"
     assert result[0]["retrieval_signals"][-1] == "rerank_fallback"
 
 
