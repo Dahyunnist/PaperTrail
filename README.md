@@ -117,3 +117,5 @@ S4 使用 `python -m papertrail compare --db .local/papertrail.sqlite3 --topic "
 2026-12-09 离线套件审计：排除会读取 `evals/gold.jsonl` 的整个 `tests/test_gold.py` 后，完整套件 **437 passed**；增量索引/ACL/父上下文/P14 retrieval 聚焦套件 **82 passed**。P14 retrieval 测试只在本地用合成 P14 gold 与合成 PDF；PT15 路径存在但没有专用测试模块，本轮未读其 gold/PDF、未做 PT15 重放。首轮未排除的执行误触 `evals/gold.jsonl` schema 测试，不计作合规证据；细节与保留日志位置见[离线套件审计记录](docs/learning/offline-suite-audit-2026-12-09.md)。
 
 2026-12-09 P14-like 同页多证据回归扩展到 LLM rerank：修复前同页第二条 chunk 被 page-level 去重丢弃；当前按 chunk 排序并保留 SHA/页码/chunk ID，旧 `page_order` 响应仍兼容。假 provider 与增量/ACL/父上下文聚焦套件 **80 passed**，无真实模型调用。只证明合成检索候选保留，不代表 P14 答案或拒答质量；详见[阶段记录](docs/learning/p14-like-llm-rerank-chunk-retention-2026-12-09.md)。
+
+2026-12-09 新增合成端到端回归：页级增量复用、ACL 在 Top-K 前过滤、受 ACL 约束的 parent 回捞、fake provider QA、child quote 的 SHA/物理页码/原文核验串成同一测试；32 项相关回归通过。只在 pytest 临时目录生成 PDF，不读现存 PDF/gold，不调用模型。详见[端到端审计记录](docs/learning/incremental-acl-qa-e2e-2026-12-09.md)。
