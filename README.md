@@ -113,3 +113,5 @@ S4 使用 `python -m papertrail compare --db .local/papertrail.sqlite3 --topic "
 2026-12-09 新增无 PyMuPDF 的合成检索集成回归：10 项通过。测试覆盖变更页与未变页复用、同 SHA 无解析、SQLite FTS ACL 在 top-k 前过滤、同租户 parent context 回捞，以及错租户/stale version 拒绝。命令、范围与限制见[中文学习记录](docs/learning/page-content-migration-2026-12-07.md#无-pymupdf-企业检索合成集成回归2026-12-09)。此结果不代表真实 PDF、完整 50 题、P14/PT15 答案准确率或真实 LLM 能力；未读取私人 PDF/gold，模型调用为 0。
 
 2026-12-09 新增 P14-01-like 合成证据保留回归：旧 page-level 去重会丢掉同页不同 chunk，当前 rerank 对三条合成必要证据保留 3/3；7 项定向测试通过。它验证 chunk 保留机制，不是原 P14 重放，也不证明答案/拒答质量。详见[合成回归记录](docs/learning/p14-synthetic-chunk-coverage-2026-12-09.md)。
+
+2026-12-09 离线套件审计：排除会读取 `evals/gold.jsonl` 的整个 `tests/test_gold.py` 后，完整套件 **437 passed**；增量索引/ACL/父上下文/P14 retrieval 聚焦套件 **82 passed**。PT15 路径存在但没有专用测试模块，本轮未读其 gold/PDF、未做 PT15 重放。首轮未排除的执行误触 gold schema 测试，不计作合规证据；细节与保留日志位置见[离线套件审计记录](docs/learning/offline-suite-audit-2026-12-09.md)。
