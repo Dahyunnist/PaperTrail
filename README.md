@@ -54,6 +54,8 @@ PT-3 两题 synthetic-only 四臂复现命令：`.\.venv\Scripts\python.exe scri
 
 2026-12-09 PT15 runner 另提供 `--max-provider-requests N` 原子运行级请求上限与 `--disable-retries`。预算触顶结果记为 `budget_blocked`；部分 QA 记为 `partial`；模型/请求失败记为 `incomplete`，均不计为有效拒答或完整准确率。定向 fake-provider 回归通过；本轮未调用模型、余额 API 或读取 gold/PDF。
 
+2026-12-09 按当前代码启动 PT15 15 题四臂复测，在首题的一次 provider 请求后以 `ModuleNotFoundError` 停止；费用上界 `$0.0003084`。本轮不完整，不报告准确率或拒答率。旧评测报告只记录异常类型，没有模块名或堆栈；合成诊断复现了 `all-in-rag` 环境缺少 `fitz` 时的 QA 引文校验异常，但不能证明它就是原请求的确切堆栈。项目 `.venv` 依赖闸通过；当前代码已在付费前检查运行依赖。新版本完整复测尚未完成，不能用 12-03 的历史结果证明 P14 修复后的 PT15 表现。详见[失败运行报告](reports/pt15-public-four-arm-model-2026-12-09.json)与[合成依赖复现](reports/pt15-synthetic-fitz-reproduction-2026-12-09.json)。
+
 默认只读扫描 `configs/sources.example.yaml` 指定的目录。扫描只计算哈希与 PDF 页级文本统计，不复制或改写源文件。请先检查并按本机路径调整配置，再运行：
 
 ```powershell

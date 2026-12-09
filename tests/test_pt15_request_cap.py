@@ -169,3 +169,39 @@ def test_pt15_cli_exposes_cap_and_retry_switch_without_loading_eval_data(monkeyp
     help_text = capsys.readouterr().out
     assert "--max-provider-requests" in help_text
     assert "--disable-retries" in help_text
+
+
+def test_pt15_runtime_dependency_gate_blocks_before_balance_or_model(monkeypatch, tmp_path):
+    from scripts import evaluate_pt15_public_four_arm_once as runner
+
+    ledger = tmp_path / "ledger.json"
+    ledger.write_text(json.dumps({
+        "schema_version": 2,
+        "model_calls_allowed": True,
+        "status": "reconciled",
+        "unknown_cost_count": 0,
+        "unresolved_request_count": 0,
+        "cap_usd": 1.5,
+        "spent_upper_bound_usd": 0.1,
+    }), encoding="utf-8")
+
+    def missing_fitz(module_name):
+        if module_name == "fitz":
+            raise ModuleNotFoundError("No module named 'fitz'", name="fitz")
+        return object()
+
+    monkeypatch.setattr(runner.importlib, "import_module", missing_fitz)
+    monkeypatch.setattr(runner, "read_deepseek_balance_usd",
+                        lambda: pytest.fail("balance lookup must not run after dependency failure"))
+    with pytest.raises(RuntimeError, match="required runtime dependency unavailable: fitz"):
+        runner._preflight(ledger, 0.2)
+
+
+def test_pt15_request_error_report_adds_safe_missing_module_diagnostic():
+    from scripts.evaluate_pt15_public_four_arm_once import _request_error_details
+
+    error = ModuleNotFoundError("No module named 'fitz'", name="fitz")
+    assert _request_error_details(error) == {
+        "error_type": "ModuleNotFoundError", "error_module": "fitz"}
+    assert _request_error_details(ValueError("synthetic")) == {
+        "error_type": "ValueError", "error_module": None}

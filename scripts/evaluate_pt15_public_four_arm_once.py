@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
 import json
 import os
 import shutil
@@ -108,6 +109,21 @@ def _provider_models() -> bool:
     return any(row.get("id") == "deepseek-flash" for row in data.get("data", []))
 
 
+def _check_runtime_dependencies() -> None:
+    """Fail before paid calls when this four-arm runtime lacks a required package."""
+    for module_name in ("fitz", "joblib", "numpy", "sklearn", "sentence_transformers", "torch"):
+        try:
+            importlib.import_module(module_name)
+        except ModuleNotFoundError as exc:
+            missing = exc.name or module_name
+            raise RuntimeError(f"required runtime dependency unavailable: {missing}") from exc
+
+
+def _request_error_details(exc: Exception) -> dict[str, str | None]:
+    return {"error_type": type(exc).__name__,
+            "error_module": exc.name if isinstance(exc, ModuleNotFoundError) else None}
+
+
 def _preflight(ledger_path: Path, reserve: float) -> dict:
     ledger = _json(ledger_path)
     if ledger.get("schema_version") != 2 or ledger.get("model_calls_allowed") is not True:
@@ -120,6 +136,7 @@ def _preflight(ledger_path: Path, reserve: float) -> dict:
     spent = float(ledger["spent_upper_bound_usd"])
     if reserve <= 0 or spent + reserve > cap:
         raise RuntimeError("full-run reserve exceeds remaining project cap")
+    _check_runtime_dependencies()
     balance = read_deepseek_balance_usd()
     models_ok = _provider_models()
     if not models_ok:
@@ -333,7 +350,7 @@ def main() -> int:
                         unresolved = any(r.get("reservation_status") in {"pending", "uncertain"}
                                          for r in after_error.get("requests", []))
                         row = {"id": item["id"], "expected_refusal": bool(item["abstain"]),
-                               "status": "request_error", "error_type": type(exc).__name__,
+                               "status": "request_error", **_request_error_details(exc),
                                "evaluation_state": "incomplete",
                                "unresolved_usage": unresolved,
                                "latency_ms": round((time.perf_counter() - started) * 1000, 2)}
