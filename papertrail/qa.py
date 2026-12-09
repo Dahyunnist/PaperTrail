@@ -20,7 +20,8 @@ from .gold import _normalize_excerpt
 from .retrieval import QUESTION_STOPWORDS, retrieve
 from .s1_index import open_database
 from .local_llm import (ModelResponseTruncated, ProviderRequestBudgetExceeded, chat_json,
-                        configured_model, model_turn_budget, provider_request_budget_snapshot)
+                        configured_model, model_turn_budget, provider_request_budget_snapshot,
+                        provider_retries_disabled)
 
 COMPLEX_QUERY_MARKERS = ("跨论文", "比较", "对比", "相比", "相较", "区别", "关系", "差异", "冲突", "矛盾", "不同版本", "多跳", "分别", "结合",
                          "across papers", "compare", "versus", "conflict", "contradict", "different versions",
@@ -572,6 +573,8 @@ def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
                           thinking=False if hosted else None)
         first_usage = first.get("_usage", {})
     except ModelResponseTruncated as exc:
+        if provider_retries_disabled():
+            raise
         generation_retry_used = True
         first_usage = exc.usage
         compact_system = generation_system + " 每个子问题最多输出一条 claim；文字简短，不加解释。"
@@ -585,7 +588,7 @@ def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
         first_usage = _add_usage(first_usage, first.get("_usage", {}))
     raw_claims = first.get("claims")
     retry_usage: dict[str, Any] = {}
-    if raw_claims == [] and sources and not generation_retry_used:
+    if raw_claims == [] and sources and not generation_retry_used and not provider_retries_disabled():
         generation_retry_used = True
         from .trace import emit
         emit("retry", operation="claim_generation", attempt=2)
@@ -599,7 +602,8 @@ def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
                           thinking=False if hosted else None)
         raw_claims = retry.get("claims")
         retry_usage = retry.get("_usage", {})
-    if decomposed and not generation_retry_used and isinstance(raw_claims, list) and any(
+    if decomposed and not generation_retry_used and not provider_retries_disabled() \
+            and isinstance(raw_claims, list) and any(
             not isinstance(item, dict) or not isinstance(item.get("subquestion_ids"), list) or
             not item.get("subquestion_ids") or any(
                 not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < len(subquestions)
@@ -641,7 +645,7 @@ def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
                         for value in sub_ids):
                     schema_error = f"claims[{index}] subquestion_ids 必须是有效的从零开始整数索引"
                     break
-    if schema_error and not generation_retry_used and sources:
+    if schema_error and not generation_retry_used and not provider_retries_disabled() and sources:
         generation_retry_used = True
         from .trace import emit
         emit("retry", operation="claim_schema_repair", attempt=2)

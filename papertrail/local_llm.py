@@ -53,13 +53,14 @@ def model_turn_budget():
 
 
 @contextmanager
-def provider_request_budget(max_provider_requests: int | None = None):
+def provider_request_budget(max_provider_requests: int | None = None, *, disable_retries: bool = False):
     """Share a hard provider-request cap across one run and its child QA turns."""
     if max_provider_requests is not None and (
             isinstance(max_provider_requests, bool) or not isinstance(max_provider_requests, int)
             or max_provider_requests < 0):
         raise ValueError("max_provider_requests must be a non-negative integer or None")
-    budget = {"max_provider_requests": max_provider_requests, "reserved_requests": 0}
+    budget = {"max_provider_requests": max_provider_requests, "reserved_requests": 0,
+              "disable_retries": bool(disable_retries)}
     token = _provider_request_budget.set(budget)
     try:
         yield budget
@@ -67,9 +68,14 @@ def provider_request_budget(max_provider_requests: int | None = None):
         _provider_request_budget.reset(token)
 
 
-def provider_request_budget_snapshot() -> dict[str, int | None] | None:
+def provider_request_budget_snapshot() -> dict[str, int | bool | None] | None:
     budget = _provider_request_budget.get()
     return dict(budget) if budget is not None else None
+
+
+def provider_retries_disabled() -> bool:
+    budget = _provider_request_budget.get()
+    return bool(budget and budget["disable_retries"])
 
 
 def _reserve_turn_call(system: str, prompt: str) -> None:

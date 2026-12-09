@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextvars
 import argparse
 import json
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
@@ -36,7 +37,7 @@ def test_run_request_cap_blocks_repeated_calls_before_transport(monkeypatch):
             llm.chat_json("fake", "system", "second")
 
     assert len(sent) == 1
-    assert budget == {"max_provider_requests": 1, "reserved_requests": 1}
+    assert budget == {"max_provider_requests": 1, "reserved_requests": 1, "disable_retries": False}
 
 
 def test_run_request_cap_is_atomic_under_concurrent_calls(monkeypatch):
@@ -104,10 +105,29 @@ def test_reflect_second_provider_call_blocked_as_incomplete(monkeypatch):
     assert budget["reserved_requests"] == 1
 
 
+def test_disable_retries_stops_after_truncated_fake_provider_response(monkeypatch):
+    import papertrail.qa as qa
+    from papertrail.local_llm import ModelResponseTruncated, provider_request_budget
+
+    sent = []
+
+    def truncated(*_args, **_kwargs):
+        sent.append(True)
+        raise ModelResponseTruncated("synthetic truncated output")
+
+    monkeypatch.setattr(qa, "chat_json", truncated)
+    evidence = [{"quote": "synthetic evidence", "title": "Synthetic", "pdf_page": 1}]
+    with provider_request_budget(5, disable_retries=True):
+        with pytest.raises(ModelResponseTruncated):
+            qa._synthesize_local("synthetic question", evidence, "fake-model")
+
+    assert len(sent) == 1
+
+
 def test_pt15_cap_report_preserves_reserve_actual_and_partial_states():
     from scripts.evaluate_pt15_public_four_arm_once import (
-        _classify_arm, _classify_run, _positive_request_cap, _request_cap_reserve,
-        _run_budget_report,
+        _classify_arm, _classify_question_result, _classify_run, _positive_request_cap,
+        _request_cap_reserve, _run_budget_report,
     )
 
     assert _positive_request_cap("60") == 60
@@ -116,6 +136,12 @@ def test_pt15_cap_report_preserves_reserve_actual_and_partial_states():
     assert _classify_arm([{"evaluation_state": "partial"}], 1) == "partial"
     assert _classify_arm([{"evaluation_state": "budget_blocked"}], 1) == "budget_blocked"
     assert _classify_arm([{"evaluation_state": "completed"}], 1) == "completed"
+    assert _classify_arm([{"evaluation_state": "incomplete"}], 1) == "incomplete"
+    assert _classify_question_result("complete", "generated_claims_reviewed") == "completed"
+    assert _classify_question_result("refused", "abstained") == "completed"
+    assert _classify_question_result("budget_blocked", "abstained") == "budget_blocked"
+    assert _classify_question_result("partial", "generated_partial") == "partial"
+    assert _classify_question_result("failed", "abstained") == "incomplete"
     assert _classify_run({"completed"}) == "completed"
     assert _classify_run({"budget_blocked", "incomplete"}) == "budget_blocked"
     assert _classify_run({"partial", "completed"}) == "partial"
@@ -131,3 +157,15 @@ def test_pt15_cap_report_preserves_reserve_actual_and_partial_states():
         "actual_spend_usd": 0.271,
         "limit_reached": True,
     }
+
+
+def test_pt15_cli_exposes_cap_and_retry_switch_without_loading_eval_data(monkeypatch, capsys):
+    from scripts import evaluate_pt15_public_four_arm_once as runner
+
+    monkeypatch.setattr(sys, "argv", ["evaluate_pt15_public_four_arm_once.py", "--help"])
+    with pytest.raises(SystemExit) as caught:
+        runner.main()
+    assert caught.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "--max-provider-requests" in help_text
+    assert "--disable-retries" in help_text

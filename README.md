@@ -52,6 +52,8 @@ PT-3 两题 synthetic-only 四臂复现命令：`.\.venv\Scripts\python.exe scri
 
 问答 Reflect 可用 `papertrail ask --no-reflect` 独立关闭，不改变 `--mode` 的 rerank 选择。真实模型 rerank 与 Reflect 指标均为 `not_measured`；fake-provider 合成路径只验证策略合同。
 
+2026-12-09 PT15 runner 另提供 `--max-provider-requests N` 原子运行级请求上限与 `--disable-retries`。预算触顶结果记为 `budget_blocked`；部分 QA 记为 `partial`；模型/请求失败记为 `incomplete`，均不计为有效拒答或完整准确率。定向 fake-provider 回归通过；本轮未调用模型、余额 API 或读取 gold/PDF。
+
 默认只读扫描 `configs/sources.example.yaml` 指定的目录。扫描只计算哈希与 PDF 页级文本统计，不复制或改写源文件。请先检查并按本机路径调整配置，再运行：
 
 ```powershell

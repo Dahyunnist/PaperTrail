@@ -156,6 +156,16 @@ def _classify_arm(rows: list[dict], question_count: int) -> str:
     return "incomplete"
 
 
+def _classify_question_result(completion_state: str | None, qa_status: str | None) -> str:
+    if completion_state == "budget_blocked":
+        return "budget_blocked"
+    if completion_state == "partial" or qa_status == "generated_partial":
+        return "partial"
+    if completion_state in {"complete", "refused", "no_evidence", "evidence_only"}:
+        return "completed"
+    return "incomplete"
+
+
 def _classify_run(arm_states: set[str], *, stop_reason: str | None = None,
                   incomplete: bool = False) -> str:
     if "budget_blocked" in arm_states or stop_reason == "max_provider_requests_reached":
@@ -191,6 +201,8 @@ def main() -> int:
     mode.add_argument("--execute", action="store_true")
     parser.add_argument("--max-provider-requests", type=_positive_request_cap, default=None,
                         help="hard run-level request cap; each request after the cap is blocked before transport")
+    parser.add_argument("--disable-retries", action="store_true",
+                        help="disable QA generation/schema repair retries for a one-shot run")
     parser.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER)
     parser.add_argument("--resume", action="store_true",
                         help="continue only arms with zero requests and zero cost in the prior report")
@@ -222,6 +234,7 @@ def main() -> int:
             "arms": ARMS, "model": "deepseek-flash", "ledger_sha256": _sha(ledger_path.read_bytes()),
             "reserve_usd": reserve, "project_cap_usd": cap,
             "max_provider_requests": args.max_provider_requests,
+            "disable_retries": args.disable_retries,
             "max_request_cost_usd": round(_max_request_cost(2400), 8),
             "gold_sent_to_provider": False, "private_documents_included": False}
     plan_sha = _sha(json.dumps(plan, ensure_ascii=False, sort_keys=True,
@@ -231,6 +244,7 @@ def main() -> int:
                           "question_count": len(items), "arm_count": len(ARMS),
                           "reserve_usd": reserve,
                           "max_provider_requests": args.max_provider_requests,
+                          "disable_retries": args.disable_retries,
                           "max_request_cost_usd": round(_max_request_cost(2_400), 8),
                           "inference_calls": 0}, sort_keys=True))
         return 0
@@ -253,6 +267,7 @@ def main() -> int:
                   "accuracy_metric": "model-reported complete-answer rate; not independent semantic accuracy",
                   "budget_start_usd": spent, "budget_cap_usd": cap,
                   "max_provider_requests": args.max_provider_requests,
+                  "disable_retries": args.disable_retries,
                   "peak_cost_reserve_usd": reserve,
                   "actual_spend_usd": 0.0}
 
@@ -265,7 +280,8 @@ def main() -> int:
     request_budget = {"max_provider_requests": args.max_provider_requests,
                       "reserved_requests": 0}
     try:
-        with provider_request_budget(args.max_provider_requests) as request_budget, \
+        with provider_request_budget(args.max_provider_requests,
+                                     disable_retries=args.disable_retries) as request_budget, \
                 tempfile.TemporaryDirectory(prefix="pt15-four-arm-", dir=ROOT / ".tmp") as temp_name:
             db_root = Path(temp_name)
             for group in GROUPS:
@@ -301,9 +317,7 @@ def main() -> int:
                         gold_pages = {(row["sha256"], row["pdf_page"]) for row in item.get("evidence", [])}
                         cited_pages = {(row.get("sha256"), row.get("pdf_page")) for row in citations}
                         completion = result.get("completion_state")
-                        evaluation_state = ("budget_blocked" if completion == "budget_blocked" else
-                                            "partial" if completion == "partial" or
-                                            result.get("status") == "generated_partial" else "completed")
+                        evaluation_state = _classify_question_result(completion, result.get("status"))
                         row = {"id": item["id"], "expected_refusal": bool(item["abstain"]),
                                "answered": answered,
                                "correct_refusal": bool(item["abstain"] and not answered
@@ -354,7 +368,9 @@ def main() -> int:
                     "completed_questions": len(completed),
                     "partial_questions": len(partial_rows),
                     "budget_blocked_questions": len(budget_blocked_rows),
-                    "request_errors": sum(row.get("evaluation_state") == "incomplete" for row in arm_rows),
+                    "incomplete_questions": sum(row.get("evaluation_state") == "incomplete"
+                                                 for row in arm_rows),
+                    "request_errors": sum(row.get("status") == "request_error" for row in arm_rows),
                     "answerable_questions": len(answers), "answered_rate": round(
                         sum(row["answered"] for row in answers) / len(answers), 4) if answers else None,
                     "model_reported_complete_answer_rate": round(
