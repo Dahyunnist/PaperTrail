@@ -88,6 +88,8 @@ py -3.12 -m venv .venv
 
 2026-12-07 离线回归边界：页级增量、布局变更、换版/删除事务回滚、BM25/向量 ACL 前置过滤、父子上下文页码/SHA/租户隔离均有合成测试；本轮安全套件 **104 passed**。单文档增量写入中断也保持旧索引、两套 FTS、共享内容和 revision 原样。测试目录有 P14 检索-only 测试，但 runner 会创建并自动清理临时目录，本轮因保留文件要求未运行；P14 full/evidence-path 测试会加载冻结 gold，本轮未运行。当前没有 `test_pt15*` 专用模块，PT15 历史报告不是本轮回归证明。故本轮不声称 P14/PT15 数据重放或质量复验。
 
+2026-12-09 向量 ACL 补验：新增纯 Markdown 合成回归，确认跨租户高分向量候选不会占用授权用户的 Top-1；它补上既有 FTS ACL 测试未覆盖的向量分支。增量索引、父子上下文、ACL、引用与预算聚焦套件 **45 passed**。这是本地 TF-IDF/SVD 合同验证，不是 BGE 或真实文献效果；未读现存 PDF/gold，未调用模型/余额 API。详见[增量与 ACL 端到端记录](docs/learning/incremental-acl-qa-e2e-2026-12-09.md)。
+
 本机只读 MCP stdio 演示可用 `python -m papertrail mcp --db .local/papertrail.sqlite3 --allow-local-dev-principal` 显式启动。提供 `search_papers`、`get_evidence`、文献元数据资源和原文页资源；工具与资源直读共用集合 ACL，证据调用会重新校验 PDF SHA-256。未注入可信 Principal 时，MCP 工具和资源操作默认拒绝；演示开关只使用固定 `local-dev` 身份，不提供多租户身份认证。个人笔记不会进入 MCP 搜索。
 
 可选本机生成需先启动本机 Ollama 并准备模型，再设置 `PAPERTRAIL_LLM_MODEL`；服务只连接 `PAPERTRAIL_OLLAMA_URL`（默认 loopback `http://127.0.0.1:11434`），没有云端回退。生成 claim 会引用已校验的原文页，并经本机模型逐条审查；模型不可用或没有支持证据时拒答。请把 LLM 支持性判断视为审查信号，不等同于人工核验。

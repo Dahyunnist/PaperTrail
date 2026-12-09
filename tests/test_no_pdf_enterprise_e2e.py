@@ -7,6 +7,7 @@ import yaml
 from papertrail import qa, s1_index
 from papertrail.access import create_collection, grant_collection_access
 from papertrail.audit import _hash
+from papertrail.retrieval import build_vector_index, vector_search
 from papertrail.s1_index import ParsedBlock, ParsedDocument
 
 
@@ -103,3 +104,46 @@ def test_markdown_acl_filters_before_top_k_and_parent_context_tenant_scope(tmp_p
     stale_version_hit = [dict(allowed_hit[0], version_id="stale-version")]
     qa._attach_parent_context(database, stale_version_hit, "tenant-reader", "tenant-red")
     assert "parent_context" not in stale_version_hit[0]
+
+
+def test_vector_acl_filters_foreign_high_score_before_top_k(tmp_path):
+    root = tmp_path / "vector-acl"
+    root.mkdir()
+    documents = {
+        "foreign.md": "VECTOR_ACL_PROBE alpha beta gamma " * 12,
+        "allowed.md": "VECTOR_ACL_PROBE alpha beta gamma authorized " + "unrelated context words " * 30,
+        "red-extra-1.md": "red collection support vocabulary alpha beta one two three four",
+        "red-extra-2.md": "another red collection support vocabulary five six seven eight",
+    }
+    selection_rows = []
+    for name, body in documents.items():
+        source = root / name
+        source.write_text(body, encoding="utf-8")
+        collection_id = "tenant-blue" if name == "foreign.md" else "tenant-red"
+        selection_rows.append({"root_id": "vector-acl", "file_name": name,
+            "relative_path": name, "sha256": _hash(source), "kind": "markdown",
+            "source_type": "reading_note", "collection_id": collection_id})
+
+    config = tmp_path / "vector-acl-sources.yaml"
+    config.write_text(yaml.safe_dump({"roots": [{"id": "vector-acl", "path": str(root)}]}),
+                      encoding="utf-8")
+    selection = tmp_path / "vector-acl-selection.jsonl"
+    selection.write_text("".join(json.dumps(row) + "\n" for row in selection_rows), encoding="utf-8")
+    database = tmp_path / "vector-acl.sqlite3"
+    create_collection(database, "tenant-blue", "blue-owner", "tenant-blue")
+    create_collection(database, "tenant-red", "red-owner", "tenant-red")
+    grant_collection_access(database, "tenant-red", "tenant-red", "tenant-reader", "reader",
+                            granted_by="red-owner")
+    s1_index.index_selection(database, config, selection)
+    artifact = tmp_path / "vector-acl.joblib"
+    build_vector_index(database, artifact)
+
+    query = "VECTOR_ACL_PROBE alpha beta gamma"
+    blue_top = vector_search(database, query, limit=1, artifact=artifact,
+                             principal_id="blue-owner", principal_tenant_id="tenant-blue")
+    red_top = vector_search(database, query, limit=1, artifact=artifact,
+                            principal_id="tenant-reader", principal_tenant_id="tenant-red")
+
+    assert len(blue_top) == 1 and blue_top[0]["path"].endswith("foreign.md")
+    assert len(red_top) == 1 and red_top[0]["path"].endswith("allowed.md")
+    assert red_top[0]["version_id"] != blue_top[0]["version_id"]

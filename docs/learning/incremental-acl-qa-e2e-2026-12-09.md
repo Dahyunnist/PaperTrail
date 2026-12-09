@@ -15,3 +15,9 @@
 结果：**32 passed**，退出码 0。完整输出保留于 `.tmp/enterprise-e2e-final-1de66f3367b24b6a9da1dc5032ef4fa6/pytest.log`。测试只在临时目录生成 PDF；fake provider 替代生成/审查边界。本轮未读取任何现存 PDF/gold，未运行 `tests/test_gold.py`，未联网或调用模型；未删除或覆盖已有文件/临时目录。
 
 该测试证明合成数据上的增量、ACL、parent-context、child citation 与确定性 QA 路由合同；不代表真实文献准确率、拒答率或生产身份服务验收。
+
+## 向量 ACL 前置过滤补验（2026-12-09）
+
+此前合成端到端测试证明 BM25/FTS 在 Top-K 前过滤 ACL，但缺少向量分支同等回归。新增 `test_vector_acl_filters_foreign_high_score_before_top_k`：以 Markdown 合成语料建向量索引，先确认蓝租户 owner 的 Top-1 是跨租户高分文档，再确认红租户 reader 的 `limit=1` 返回其授权文档。这样可区分向量候选前过滤与取 Top-K 后再删权限结果。
+
+本测试单独 **1 passed**；增量、无 PDF 集成、父子上下文、页缓存迁移、排序、引用失败路径与请求预算相关聚焦套件合计 **45 passed**。仅验证本地 TF-IDF/SVD 向量索引的合成 ACL 行为；不验证 BGE 模型、真实论文、生产身份系统或 P14/PT15 效果。本轮未读取现存 PDF/gold，未调用模型/余额 API，未推送。
