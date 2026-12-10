@@ -133,3 +133,45 @@ def test_single_paper_evidence_can_cover_multiple_source_pages(tmp_path, monkeyp
     result = qa.ask(database, question, limit=5, mode="vector", generate=False)
 
     assert {item["evidence"]["pdf_page"] for item in result["claims"]} == {1, 2, 3}
+
+
+def test_screened_generation_keeps_lexical_fallback_evidence(tmp_path, monkeypatch):
+    database = tmp_path / "screen-fallback.sqlite3"
+    open_database(database).close()
+    question = "How does Alpha improve accuracy?"
+    rows = [
+        {"chunk_id": "selected", "version_id": "v1", "paper_id": "paper-a",
+         "sha256": "a" * 64, "source_type": "original_pdf", "title": "Alpha study",
+         "pdf_page": 1, "path": "alpha.pdf", "text_origin": "native_text",
+         "rank_score": 1.0, "text": "Alpha describes a broad method."},
+        {"chunk_id": "fallback", "version_id": "v1", "paper_id": "paper-a",
+         "sha256": "a" * 64, "source_type": "original_pdf", "title": "Alpha study",
+         "pdf_page": 2, "path": "alpha.pdf", "text_origin": "native_text",
+         "rank_score": 0.9, "text": "Alpha improves accuracy by calibration."},
+    ]
+    synthesis_inputs = {}
+
+    monkeypatch.setattr(qa, "configured_model", lambda: "mock-model")
+    monkeypatch.setattr(qa, "_requires_decomposition", lambda _question: False)
+    monkeypatch.setattr(qa, "retrieve", lambda *_args, **_kwargs: rows)
+    monkeypatch.setattr(qa, "_screen_evidence", lambda *_args: {
+        "relevant_ids": [0], "targeted_query": "", "sufficient": True, "usage": {},
+    })
+    monkeypatch.setattr(qa, "_validate_chunk_quote", lambda *_args: True)
+
+    def synthesize(_question, evidence, _model):
+        synthesis_inputs["quotes"] = [item["quote"] for item in evidence]
+        return {
+            "claims": [{"text": "Alpha improves accuracy by calibration.", "evidence_ids": [1],
+                        "support": "supported", "relevant": True, "support_method": "mock"}],
+            "coverage_complete": True, "coverage_requirements": ["accuracy improvement"],
+            "coverage_gaps": [], "usage": {},
+        }
+
+    monkeypatch.setattr(qa, "_synthesize_local", synthesize)
+
+    result = qa.ask(database, question, limit=5, mode="vector", generate=True)
+
+    assert "Alpha improves accuracy by calibration." in synthesis_inputs["quotes"]
+    assert result["status"] == "generated_claims_reviewed"
+    assert result["claims"][0]["evidence"]["pdf_page"] == 2
