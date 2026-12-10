@@ -128,4 +128,4 @@ S4 使用 `python -m papertrail compare --db .local/papertrail.sqlite3 --topic "
 
 2026-12-10 PT15 四臂真实生成复测因运行级 100 请求上限停止：向量与 BM25+BGE+RRF 各完成 15 行，但分别有 8 条 partial；Rerank 仅完成 2/15 行，Reflect 未启动。费用上界 `$0.04289154`，未超过 `$0.6048` 预留；报告状态 `budget_blocked`。现有结果不支持四臂端到端准确率或完整拒答率结论；只对已完成且可评分的拒答记录计算，不把 partial、incomplete、budget-blocked 记为正确拒答。后续续跑必须引用原报告，只处理尚未触发请求的问题，使用新输出和新鲜预检；已尝试请求不得自动重放。详见[PT15 复测报告](reports/pt15-public-four-arm-model-rerun-2026-12-10.json)。
 
-2026-12-10 经独立续跑再用 100 请求，累计 200 次、费用上界 `$0.08430234`。四臂行数为 15/15、15/15、15/15、14/15；Reflect 最后一题尚未请求。每臂 2/2 预期拒答均正确；可答题 model-reported complete rate 均为 0。partial/incomplete/budget-blocked 结果不计准确或拒答成功，因此仍没有四臂端到端准确率或完整拒答率结论。报告状态仍为 `budget_blocked`。续跑只处理未请求题，不重放旧结果；见[续跑报告](reports/pt15-public-four-arm-model-continue-2026-12-10.json)。
+2026-12-10 两次安全续跑后共 203 次请求，费用上界累计 `$0.08537958`。四臂均有 15/15 题记录；最后只补 Reflect 未请求题，未重放旧请求。每臂 2/2 预期拒答正确；已完成可答响应的 model-reported complete rate 均为 0。其余可答结果含 partial/incomplete，不能算正确或完整，因此没有四臂端到端准确率结论。Rerank 保留一次历史 `budget_blocked` 记录，汇总状态仍是 `budget_blocked`。详见[最终续跑报告](reports/pt15-public-four-arm-model-finalize-2026-12-10.json)。
