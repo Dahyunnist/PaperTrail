@@ -1,0 +1,502 @@
+{
+  "schema_version": 1,
+  "artifact_type": "pt15_per_page_cap_limit8_diagnostic",
+  "created_at_utc": "2026-12-10T14:45:49.813124+00:00",
+  "source_diagnostic_sha256": "eb1d1b278c6ca0bd44722d862d7e50cdd2d1be5077253b02ca66bdb563b9ddb2",
+  "question_ids_sha256": "4debf4b1c353238f1babbe1e2dd156111ed52d1c31c223ae2dde9e4194ebd8af",
+  "dataset_role": "public_development_diagnostic",
+  "model_calls": 0,
+  "external_calls": 0,
+  "question_count": 15,
+  "answerable": 13,
+  "expected_refusals": 2,
+  "evidence_limit": 8,
+  "fresh_index_work_dir": ".tmp/pt15-qa-per-page-5c6d65273a73424585cec2dd046105fa",
+  "metrics": {
+    "vector": {
+      "gold_slots": 16,
+      "candidate_hits": 15,
+      "extractive_hits": 13,
+      "validated_hits": 11,
+      "cited_hits": 11,
+      "complete": 10,
+      "questions": 13,
+      "page_citation_recall": 0.6875,
+      "complete_evidence_rate": 0.7692
+    },
+    "hybrid_bge": {
+      "gold_slots": 16,
+      "candidate_hits": 12,
+      "extractive_hits": 12,
+      "validated_hits": 10,
+      "cited_hits": 10,
+      "complete": 10,
+      "questions": 13,
+      "page_citation_recall": 0.625,
+      "complete_evidence_rate": 0.7692
+    },
+    "dense_rerank": {
+      "gold_slots": 16,
+      "candidate_hits": 14,
+      "extractive_hits": 12,
+      "validated_hits": 10,
+      "cited_hits": 10,
+      "complete": 10,
+      "questions": 13,
+      "page_citation_recall": 0.625,
+      "complete_evidence_rate": 0.7692
+    }
+  },
+  "cases": [
+    {
+      "id": "PT7-01",
+      "arm": "vector",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT7-02",
+      "arm": "vector",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT7-03",
+      "arm": "vector",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT7-04",
+      "arm": "vector",
+      "gold_slots": 2,
+      "candidate_hits": 2,
+      "extractive_hits": 2,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT7-05",
+      "arm": "vector",
+      "gold_slots": 2,
+      "candidate_hits": 2,
+      "extractive_hits": 2,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT7-06",
+      "arm": "vector",
+      "gold_slots": 0,
+      "candidate_hits": 0,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT8-01",
+      "arm": "vector",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT8-02",
+      "arm": "vector",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT8-03",
+      "arm": "vector",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT8-04",
+      "arm": "vector",
+      "gold_slots": 0,
+      "candidate_hits": 0,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-01",
+      "arm": "vector",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT10-02",
+      "arm": "vector",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-03",
+      "arm": "vector",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-04",
+      "arm": "vector",
+      "gold_slots": 2,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT11-01",
+      "arm": "vector",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT7-01",
+      "arm": "hybrid_bge",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT7-02",
+      "arm": "hybrid_bge",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT7-03",
+      "arm": "hybrid_bge",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT7-04",
+      "arm": "hybrid_bge",
+      "gold_slots": 2,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT7-05",
+      "arm": "hybrid_bge",
+      "gold_slots": 2,
+      "candidate_hits": 2,
+      "extractive_hits": 2,
+      "validated_hits": 2,
+      "citation_hits": 2,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT7-06",
+      "arm": "hybrid_bge",
+      "gold_slots": 0,
+      "candidate_hits": 0,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT8-01",
+      "arm": "hybrid_bge",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT8-02",
+      "arm": "hybrid_bge",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT8-03",
+      "arm": "hybrid_bge",
+      "gold_slots": 1,
+      "candidate_hits": 0,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT8-04",
+      "arm": "hybrid_bge",
+      "gold_slots": 0,
+      "candidate_hits": 0,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-01",
+      "arm": "hybrid_bge",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-02",
+      "arm": "hybrid_bge",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-03",
+      "arm": "hybrid_bge",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-04",
+      "arm": "hybrid_bge",
+      "gold_slots": 2,
+      "candidate_hits": 0,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT11-01",
+      "arm": "hybrid_bge",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT7-01",
+      "arm": "dense_rerank",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT7-02",
+      "arm": "dense_rerank",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT7-03",
+      "arm": "dense_rerank",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT7-04",
+      "arm": "dense_rerank",
+      "gold_slots": 2,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT7-05",
+      "arm": "dense_rerank",
+      "gold_slots": 2,
+      "candidate_hits": 2,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT7-06",
+      "arm": "dense_rerank",
+      "gold_slots": 0,
+      "candidate_hits": 0,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT8-01",
+      "arm": "dense_rerank",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT8-02",
+      "arm": "dense_rerank",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT8-03",
+      "arm": "dense_rerank",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT8-04",
+      "arm": "dense_rerank",
+      "gold_slots": 0,
+      "candidate_hits": 0,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-01",
+      "arm": "dense_rerank",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-02",
+      "arm": "dense_rerank",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-03",
+      "arm": "dense_rerank",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    },
+    {
+      "id": "PT10-04",
+      "arm": "dense_rerank",
+      "gold_slots": 2,
+      "candidate_hits": 1,
+      "extractive_hits": 0,
+      "validated_hits": 0,
+      "citation_hits": 0,
+      "complete_evidence": false
+    },
+    {
+      "id": "PT11-01",
+      "arm": "dense_rerank",
+      "gold_slots": 1,
+      "candidate_hits": 1,
+      "extractive_hits": 1,
+      "validated_hits": 1,
+      "citation_hits": 1,
+      "complete_evidence": true
+    }
+  ]
+}

@@ -68,8 +68,8 @@ def run(output_path: Path) -> dict:
         "selected_expected_evidence_count": selected_expected,
         "verified_evidence_count": len(result.get("claims", [])),
         "multi_fact_evidence_rule_applied": _requires_multi_fact_source_evidence(case["question"]),
-        "paper_quote_limit_skipped_count": len(
-            result.get("retrieval_trace", {}).get("paper_quote_limit_skipped_chunk_ids", [])),
+        "page_quote_limit_skipped_count": len(
+            result.get("retrieval_trace", {}).get("page_quote_limit_skipped_chunk_ids", [])),
         "answer_correctness_evaluated": False,
         "generation_or_review_evaluated": False,
         "sample_boundary": "one frozen P14 development question; source selection only; no answer or gold text saved",
@@ -84,7 +84,7 @@ if __name__ == "__main__":
     report = run(target)
     summary = {key: report[key] for key in (
         "status", "case_id", "model_calls", "expected_evidence_count",
-        "selected_expected_evidence_count", "paper_quote_limit_skipped_count",
+        "selected_expected_evidence_count", "page_quote_limit_skipped_count",
         "answer_correctness_evaluated")}
     summary["report_path"] = str(target)
     print(json.dumps(summary, ensure_ascii=False))

@@ -7,9 +7,7 @@ import hashlib
 import importlib
 import json
 import os
-import shutil
 import sys
-import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
@@ -44,17 +42,26 @@ ARMS = {
 }
 PROJECT_CAP_USD = 1.50
 DEFAULT_LEDGER = ROOT / ".local/pt-master-usage-rebuilt-v5-20261203.json"
+EVIDENCE_LIMIT = 8
 
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _sha_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def _json(path: Path) -> object:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _load_items() -> tuple[list[dict], dict[str, str], str]:
+def _load_items() -> tuple[list[dict], dict[str, str], str, dict[str, str], dict[str, str]]:
     manifest = _json(MANIFEST)
     if manifest.get("dataset_role") != "public_development_diagnostic" or manifest.get("public_license") != "CC BY 4.0":
         raise ValueError("frozen public development manifest has unexpected scope")
@@ -62,6 +69,8 @@ def _load_items() -> tuple[list[dict], dict[str, str], str]:
         raise ValueError("frozen question count changed")
     items = []
     gold_hashes = {}
+    source_manifest_hashes = {}
+    source_pdf_hashes = {}
     for group in GROUPS:
         path = ROOT / "evals" / f"{group}-development-gold-{DATE}.jsonl"
         raw = path.read_bytes()
@@ -87,12 +96,75 @@ def _load_items() -> tuple[list[dict], dict[str, str], str]:
         raise ValueError("frozen answerability counts changed")
     for group in GROUPS:
         source = ROOT / "evals" / f"{group}-public-source-manifest-{DATE}.json"
-        if _sha(source.read_bytes()) != manifest["public_source_manifest_sha256"][group]:
+        source_raw = source.read_bytes()
+        source_manifest_hashes[group] = _sha(source_raw)
+        if source_manifest_hashes[group] != manifest["public_source_manifest_sha256"][group]:
             raise ValueError(f"public source manifest hash mismatch: {group}")
-        database = ROOT / ".local" / f"{group}-development.sqlite3"
-        if not database.is_file():
-            raise FileNotFoundError(f"public development index missing: {group}")
-    return [row | {"_group": group} for group, row in items], gold_hashes, ids_sha
+        source_manifest = json.loads(source_raw)
+        for source_row in source_manifest.get("sources", []):
+            relative = Path(source_row["local_pdf"])
+            pdf = (ROOT / relative).resolve()
+            if ROOT.resolve() not in pdf.parents or not pdf.is_file():
+                raise ValueError(f"public source PDF missing or outside the repository: {group}")
+            actual = _sha_file(pdf)
+            if actual != source_row.get("local_pdf_sha256"):
+                raise ValueError(f"public source PDF hash mismatch: {group}")
+            source_pdf_hashes[f"{group}/{relative.name}"] = actual
+    return ([row | {"_group": group} for group, row in items], gold_hashes, ids_sha,
+            source_manifest_hashes, source_pdf_hashes)
+
+
+def _prepare_fresh_public_indexes(work_dir: Path, groups: tuple[str, ...] = GROUPS
+                                  ) -> tuple[dict[str, Path], dict[str, object]]:
+    """Build persistent, group-isolated indexes from manifest-hash-verified public PDFs."""
+    from papertrail.retrieval import build_vector_index
+    from papertrail.semantic import build_bge_index
+    from papertrail.s1_index import open_database
+    from scripts.evaluate_pt_public_bge_ablation import prepare_public_index
+
+    work_dir = work_dir.resolve()
+    if ROOT.resolve() not in work_dir.parents or work_dir != (ROOT / ".tmp" / work_dir.name).resolve():
+        raise ValueError("PT15 index workspace must be a unique direct child of .tmp")
+    if work_dir.exists():
+        raise FileExistsError("PT15 index workspace already exists")
+    work_dir.mkdir(parents=True, exist_ok=False)
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    database_by_group: dict[str, Path] = {}
+    provenance: dict[str, object] = {}
+    for group in groups:
+        group_dir = work_dir / group
+        prepared = prepare_public_index(group_dir, groups=(group,))
+        if prepared.get("selected") != 3 or prepared.get("added") != 3:
+            raise RuntimeError(f"fresh public index was incomplete for {group}")
+        database = group_dir / "public-development.sqlite3"
+        vector_artifact = database.with_name(database.stem + ".vectors.joblib")
+        bge_artifact = database.with_name(database.stem + ".bge.joblib")
+        build_vector_index(database, vector_artifact)
+        build_bge_index(database, bge_artifact)
+        conn = open_database(database, readonly=True)
+        try:
+            parser_versions = sorted(row[0] for row in conn.execute(
+                "SELECT DISTINCT parser_version FROM paper_versions"))
+        finally:
+            conn.close()
+        if len(parser_versions) != 1:
+            raise RuntimeError(f"fresh public index parser provenance invalid for {group}")
+        database_by_group[group] = database
+        provenance[group] = {
+            "public_pdf_count": prepared["selected"],
+            "indexed_pdf_count": prepared["added"],
+            "source_manifest_sha256": prepared["source_manifest_sha256"][group],
+            "sqlite_sha256": _sha_file(database),
+            "vector_index_sha256": _sha_file(vector_artifact),
+            "bge_index_sha256": _sha_file(bge_artifact),
+            "parser_version": parser_versions[0],
+        }
+    return database_by_group, {
+        "build_mode": "fresh_per_group_from_hash_verified_public_pdfs",
+        "work_dir": work_dir.relative_to(ROOT).as_posix(),
+        "groups": provenance,
+    }
 
 
 def _provider_models() -> bool:
@@ -302,19 +374,28 @@ def main() -> int:
 
     if load_dotenv:
         load_dotenv(ROOT / ".env", override=False)
-    items, gold_hashes, ids_sha = _load_items()
+    items, gold_hashes, ids_sha, source_manifest_hashes, source_pdf_hashes = _load_items()
     ledger = _json(ledger_path)
     spent = float(ledger["spent_upper_bound_usd"])
     cap = min(PROJECT_CAP_USD, float(ledger["cap_usd"]))
     remaining = round(cap - spent, 8)
     # Preserve legacy full-remaining-cap reservation unless a run-level request cap is set.
     reserve = _request_cap_reserve(args.max_provider_requests, remaining)
+    index_code = ("scripts/evaluate_pt_public_bge_ablation.py", "papertrail/s1_index.py",
+                  "papertrail/retrieval.py", "papertrail/semantic.py", "papertrail/access.py",
+                  "papertrail/acl_sql.py")
     plan = {"dataset_manifest_sha256": _sha(MANIFEST.read_bytes()),
             "runner_sha256": _sha(Path(__file__).read_bytes()),
             "qa_sha256": _sha((ROOT / "papertrail/qa.py").read_bytes()),
             "provider_client_sha256": _sha((ROOT / "papertrail/local_llm.py").read_bytes()),
             "question_ids_sha256": ids_sha, "public_gold_sha256": gold_hashes,
+            "public_source_manifest_sha256": source_manifest_hashes,
+            "public_pdf_sha256": source_pdf_hashes,
+            "index_builder_code_sha256": {relative: _sha((ROOT / relative).read_bytes())
+                                           for relative in index_code},
+            "index_strategy": "fresh group-isolated indexes rebuilt from hash-verified public PDFs; persistent under .tmp",
             "question_count": len(items), "answerable": 13, "expected_refusal": 2,
+            "evidence_limit": EVIDENCE_LIMIT,
             "arms": ARMS, "model": "deepseek-flash", "ledger_sha256": _sha(ledger_path.read_bytes()),
             "reserve_usd": reserve, "project_cap_usd": cap,
             "max_provider_requests": args.max_provider_requests,
@@ -393,12 +474,12 @@ def main() -> int:
                       "reserved_requests": 0}
     try:
         with provider_request_budget(args.max_provider_requests,
-                                     disable_retries=args.disable_retries) as request_budget, \
-                tempfile.TemporaryDirectory(prefix="pt15-four-arm-", dir=ROOT / ".tmp") as temp_name:
-            db_root = Path(temp_name)
-            for group in GROUPS:
-                shutil.copy2(ROOT / ".local" / f"{group}-development.sqlite3",
-                             db_root / f"{group}-development.sqlite3")
+                                     disable_retries=args.disable_retries) as request_budget:
+            db_root = ROOT / ".tmp" / f"pt15-four-arm-{uuid.uuid4().hex}"
+            database_by_group, index_provenance = _prepare_fresh_public_indexes(db_root)
+            report["retrieval_index_provenance"] = index_provenance
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             abort = False
             continuation_rows: dict[str, list[dict]] = {}
             for arm_name, (search_mode, reflect_enabled) in ARMS.items():
@@ -421,9 +502,9 @@ def main() -> int:
                     reserved_before = request_budget["reserved_requests"]
                     started = time.perf_counter()
                     try:
-                        result = qa.ask(db_root / f"{item['_group']}-development.sqlite3",
+                        result = qa.ask(database_by_group[item["_group"]],
                                         item["question"],
-                                        conversation_id=f"pt15-{uuid.uuid4()}", limit=5,
+                                        conversation_id=f"pt15-{uuid.uuid4()}", limit=EVIDENCE_LIMIT,
                                         mode=search_mode, generate=True,
                                         reflect_enabled=reflect_enabled)
                         claims = result.get("claims", [])

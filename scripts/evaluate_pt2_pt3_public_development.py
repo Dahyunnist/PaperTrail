@@ -49,7 +49,7 @@ def _empty_type() -> dict[str, Any]:
         "extractive_candidate_gold_phrase_slots": 0,
         "quote_validated_gold_phrase_slots": 0,
         "quote_validation_rejected_gold_phrase_slots": 0,
-        "paper_quote_limit_skipped_gold_phrase_slots": 0,
+        "page_quote_limit_skipped_gold_phrase_slots": 0,
         "duplicate_quote_skipped_gold_phrase_slots": 0,
         "citation_limit_truncated_gold_phrase_slots": 0,
         "gold_quotes_on_registered_pdf_pages": 0,
@@ -150,7 +150,7 @@ def _evaluate_group(group: str, temp_root: Path, qa_mode: str) -> dict[str, Any]
             "extractive_candidate_chunk_ids": trace["extractive_candidate_chunk_ids"],
             "quote_validated_chunk_ids": trace["quote_validated_chunk_ids"],
             "quote_validation_rejected_chunk_ids": trace["quote_validation_rejected_chunk_ids"],
-            "paper_quote_limit_skipped_chunk_ids": trace["paper_quote_limit_skipped_chunk_ids"],
+            "page_quote_limit_skipped_chunk_ids": trace["page_quote_limit_skipped_chunk_ids"],
             "duplicate_quote_skipped_chunk_ids": trace["duplicate_quote_skipped_chunk_ids"],
             "citation_limit_truncated_chunk_ids": trace["citation_limit_truncated_chunk_ids"],
         }
@@ -158,7 +158,7 @@ def _evaluate_group(group: str, temp_root: Path, qa_mode: str) -> dict[str, Any]
             name: trace[name]
             for name in (
                 "extractive_candidate_quotes", "quote_validated_quotes",
-                "quote_validation_rejected_quotes", "paper_quote_limit_skipped_quotes",
+                "quote_validation_rejected_quotes", "page_quote_limit_skipped_quotes",
                 "duplicate_quote_skipped_quotes", "citation_limit_truncated_quotes")
         }
         extractive_quote_pairs = {(item["chunk_id"], item["quote_sha256"])
@@ -199,7 +199,7 @@ def _evaluate_group(group: str, temp_root: Path, qa_mode: str) -> dict[str, Any]
             "extractive_candidate_gold_phrase_slots": 0,
             "quote_validated_gold_phrase_slots": 0,
             "quote_validation_rejected_gold_phrase_slots": 0,
-            "paper_quote_limit_skipped_gold_phrase_slots": 0,
+            "page_quote_limit_skipped_gold_phrase_slots": 0,
             "duplicate_quote_skipped_gold_phrase_slots": 0,
             "citation_limit_truncated_gold_phrase_slots": 0,
             "gold_quotes_on_registered_pdf_pages": 0,
@@ -257,7 +257,7 @@ def _evaluate_group(group: str, temp_root: Path, qa_mode: str) -> dict[str, Any]
         extractive_phrase_slots = sum(bool(pairs) for pairs in phrase_candidate_pairs_by_slot)
         validated_phrase_slots = matched_phrase_slots("quote_validated_quotes")
         rejected_phrase_slots = matched_phrase_slots("quote_validation_rejected_quotes")
-        paper_limit_phrase_slots = matched_phrase_slots("paper_quote_limit_skipped_quotes")
+        page_limit_phrase_slots = matched_phrase_slots("page_quote_limit_skipped_quotes")
         duplicate_phrase_slots = matched_phrase_slots("duplicate_quote_skipped_quotes")
         citation_limit_phrase_slots = matched_phrase_slots("citation_limit_truncated_quotes")
         stats["qa_candidate_page_slots"] += candidate_page_slots
@@ -265,7 +265,7 @@ def _evaluate_group(group: str, temp_root: Path, qa_mode: str) -> dict[str, Any]
         stats["extractive_candidate_gold_phrase_slots"] += extractive_phrase_slots
         stats["quote_validated_gold_phrase_slots"] += validated_phrase_slots
         stats["quote_validation_rejected_gold_phrase_slots"] += rejected_phrase_slots
-        stats["paper_quote_limit_skipped_gold_phrase_slots"] += paper_limit_phrase_slots
+        stats["page_quote_limit_skipped_gold_phrase_slots"] += page_limit_phrase_slots
         stats["duplicate_quote_skipped_gold_phrase_slots"] += duplicate_phrase_slots
         stats["citation_limit_truncated_gold_phrase_slots"] += citation_limit_phrase_slots
         question_stats["qa_candidate_page_slots"] = candidate_page_slots
@@ -273,7 +273,7 @@ def _evaluate_group(group: str, temp_root: Path, qa_mode: str) -> dict[str, Any]
         question_stats["extractive_candidate_gold_phrase_slots"] = extractive_phrase_slots
         question_stats["quote_validated_gold_phrase_slots"] = validated_phrase_slots
         question_stats["quote_validation_rejected_gold_phrase_slots"] = rejected_phrase_slots
-        question_stats["paper_quote_limit_skipped_gold_phrase_slots"] = paper_limit_phrase_slots
+        question_stats["page_quote_limit_skipped_gold_phrase_slots"] = page_limit_phrase_slots
         question_stats["duplicate_quote_skipped_gold_phrase_slots"] = duplicate_phrase_slots
         question_stats["citation_limit_truncated_gold_phrase_slots"] = citation_limit_phrase_slots
 

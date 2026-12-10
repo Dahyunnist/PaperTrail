@@ -106,3 +106,30 @@ def test_model_enabled_path_keeps_sentence_quotes_and_standard_candidate_depth(
     assert diagnostics["reviewed_claims"] == 4
     assert diagnostics["rejected_claims"] == 3
     assert diagnostics["unsupported_claims"] == 1
+
+
+def test_single_paper_evidence_can_cover_multiple_source_pages(tmp_path, monkeypatch):
+    database = tmp_path / "multi-page-evidence.sqlite3"
+    open_database(database).close()
+    question = "What does Alpha report about beta?"
+    rows = [{
+        "chunk_id": f"page-{page}-a", "version_id": "version-a", "paper_id": "paper-a",
+        "sha256": "a" * 64, "source_type": "original_pdf", "title": "Alpha Study",
+        "pdf_page": page, "path": "public-alpha.pdf", "text_origin": "native_text",
+        "rank_score": 1.0 - page / 100,
+        "text": f"Alpha reports beta outcome {page} in this synthetic public study.",
+    } for page in (1, 2, 3)]
+    rows[0:0] = [{
+        **rows[0], "chunk_id": "page-1-b", "pdf_page": 1,
+        "text": "Alpha reports beta secondary outcome in this synthetic public study.",
+    }, {
+        **rows[0], "chunk_id": "page-1-c", "pdf_page": 1,
+        "text": "Alpha reports beta tertiary outcome in this synthetic public study.",
+    }]
+
+    monkeypatch.setattr(qa, "retrieve", lambda *_args, **_kwargs: rows)
+    monkeypatch.setattr(qa, "_validate_chunk_quote", lambda *_args: True)
+
+    result = qa.ask(database, question, limit=5, mode="vector", generate=False)
+
+    assert {item["evidence"]["pdf_page"] for item in result["claims"]} == {1, 2, 3}

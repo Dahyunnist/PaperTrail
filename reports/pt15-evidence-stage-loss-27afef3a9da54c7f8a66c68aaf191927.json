@@ -1,0 +1,2216 @@
+{
+  "schema_version": 1,
+  "artifact_type": "pt15_public_qa_evidence_stage_loss_diagnostic",
+  "created_at_utc": "2026-12-10T14:26:14.806833+00:00",
+  "source_diagnostic_sha256": "4a6246dadc073ae5fab67d78a7b2c71f17cc4af2475d65fa80be2baa34615900",
+  "question_ids_sha256": "4debf4b1c353238f1babbe1e2dd156111ed52d1c31c223ae2dde9e4194ebd8af",
+  "model_calls": 0,
+  "external_calls": 0,
+  "public_development_only": true,
+  "metrics_at_limit_5": {
+    "vector": {
+      "candidate_chunk_ids": 14,
+      "extractive_candidate_chunk_ids": 13,
+      "quote_validated_chunk_ids": 9,
+      "citation_chunk_ids": 9
+    },
+    "hybrid_bge": {
+      "candidate_chunk_ids": 12,
+      "extractive_candidate_chunk_ids": 12,
+      "quote_validated_chunk_ids": 7,
+      "citation_chunk_ids": 7
+    },
+    "dense_rerank": {
+      "candidate_chunk_ids": 13,
+      "extractive_candidate_chunk_ids": 12,
+      "quote_validated_chunk_ids": 9,
+      "citation_chunk_ids": 9
+    }
+  },
+  "cases": [
+    {
+      "id": "PT7-01",
+      "group": "pt7",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 7
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 5
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 8,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-01",
+      "group": "pt7",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 7
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 16,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-01",
+      "group": "pt7",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 17,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-01",
+      "group": "pt7",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 5
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 5
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 27,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-01",
+      "group": "pt7",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 15,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-01",
+      "group": "pt7",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 24,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-02",
+      "group": "pt7",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 14,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-02",
+      "group": "pt7",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 18,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-02",
+      "group": "pt7",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 16,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-02",
+      "group": "pt7",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 24,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-02",
+      "group": "pt7",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 6,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-02",
+      "group": "pt7",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 7
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 11,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-03",
+      "group": "pt7",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 20,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-03",
+      "group": "pt7",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 28,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-03",
+      "group": "pt7",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 20,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-03",
+      "group": "pt7",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 15
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 15
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 31,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-03",
+      "group": "pt7",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 18,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-03",
+      "group": "pt7",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 13
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 24,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-04",
+      "group": "pt7",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 19,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-04",
+      "group": "pt7",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 13
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 13
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 30,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-04",
+      "group": "pt7",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 18,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-04",
+      "group": "pt7",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 29,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-04",
+      "group": "pt7",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 17,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-04",
+      "group": "pt7",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 13
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 13
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 27,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-05",
+      "group": "pt7",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 7
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 7
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 16,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-05",
+      "group": "pt7",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 13
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 13
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 27,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-05",
+      "group": "pt7",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 12
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 12
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 18,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-05",
+      "group": "pt7",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 15
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 15
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 30,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-05",
+      "group": "pt7",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 16,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT7-05",
+      "group": "pt7",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 2,
+          "candidate_pages": 14
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 27,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-01",
+      "group": "pt8",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 8
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 9,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-01",
+      "group": "pt8",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 14,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-01",
+      "group": "pt8",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 13,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-01",
+      "group": "pt8",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 13
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 21,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-01",
+      "group": "pt8",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 7
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 10,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-01",
+      "group": "pt8",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 13
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 8
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 13,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-02",
+      "group": "pt8",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 20,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-02",
+      "group": "pt8",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 15
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 15
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 32,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-02",
+      "group": "pt8",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 20,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-02",
+      "group": "pt8",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 15
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 15
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 31,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-02",
+      "group": "pt8",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 20,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-02",
+      "group": "pt8",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 1
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 31,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-03",
+      "group": "pt8",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 8
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 11,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-03",
+      "group": "pt8",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 20,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-03",
+      "group": "pt8",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 13
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 13
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 16,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-03",
+      "group": "pt8",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 16
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 14
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 23,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-03",
+      "group": "pt8",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 14,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT8-03",
+      "group": "pt8",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 18,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-01",
+      "group": "pt10",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 12
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 9
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 12,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-01",
+      "group": "pt10",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 15
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 14,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-01",
+      "group": "pt10",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 16,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-01",
+      "group": "pt10",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 18
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 15
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 24,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-01",
+      "group": "pt10",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 3,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-01",
+      "group": "pt10",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 16
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 7
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 4,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-02",
+      "group": "pt10",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 7
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 7
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 14,
+      "citation_limit_truncated_count": 1
+    },
+    {
+      "id": "PT10-02",
+      "group": "pt10",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 13
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 27,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-02",
+      "group": "pt10",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 16
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 15
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 6,
+      "citation_limit_truncated_count": 12
+    },
+    {
+      "id": "PT10-02",
+      "group": "pt10",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 18
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 16
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 26,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-02",
+      "group": "pt10",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 13
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 11
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 4,
+      "citation_limit_truncated_count": 10
+    },
+    {
+      "id": "PT10-02",
+      "group": "pt10",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 15
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 21,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-03",
+      "group": "pt10",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 19,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-03",
+      "group": "pt10",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 19
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 18
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 29,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-03",
+      "group": "pt10",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 13
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 13
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 17,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-03",
+      "group": "pt10",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 17
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 17
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 28,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-03",
+      "group": "pt10",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 8
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 6,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-03",
+      "group": "pt10",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 11,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-04",
+      "group": "pt10",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 13
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 12,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-04",
+      "group": "pt10",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 18
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 18,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-04",
+      "group": "pt10",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 12
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 12
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 16,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-04",
+      "group": "pt10",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 17
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 16
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 25,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-04",
+      "group": "pt10",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 6
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 8,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT10-04",
+      "group": "pt10",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 2,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 18
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 9
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 0,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 13,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT11-01",
+      "group": "pt11",
+      "mode": "vector",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 9
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 16,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT11-01",
+      "group": "pt11",
+      "mode": "vector",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 14
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 26,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT11-01",
+      "group": "pt11",
+      "mode": "hybrid_bge",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 4
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 17,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT11-01",
+      "group": "pt11",
+      "mode": "hybrid_bge",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 12
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 28,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT11-01",
+      "group": "pt11",
+      "mode": "dense_rerank",
+      "limit": 5,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 7
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 5
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 2
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 9,
+      "citation_limit_truncated_count": 0
+    },
+    {
+      "id": "PT11-01",
+      "group": "pt11",
+      "mode": "dense_rerank",
+      "limit": 10,
+      "gold_page_slots": 1,
+      "stages": {
+        "candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 10
+        },
+        "extractive_candidate_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 7
+        },
+        "quote_validated_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        },
+        "citation_chunk_ids": {
+          "gold_page_hits": 1,
+          "candidate_pages": 3
+        }
+      },
+      "quote_validation_rejected_count": 0,
+      "paper_quote_limit_skipped_count": 14,
+      "citation_limit_truncated_count": 0
+    }
+  ]
+}
