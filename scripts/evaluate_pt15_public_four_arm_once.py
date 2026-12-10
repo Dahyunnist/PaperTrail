@@ -211,10 +211,23 @@ def _request_cap_reserve(max_requests: int | None, remaining_cap_usd: float) -> 
     return round(max_requests * _max_request_cost(2_400), 8)
 
 
+def _resume_pending_items(items: list[dict], old_rows: list[dict]) -> list[dict]:
+    ids = [row.get("id") for row in old_rows]
+    expected = [item["id"] for item in items]
+    if ids != expected[:len(ids)] or len(set(ids)) != len(ids):
+        raise RuntimeError("resume rows must be a unique prefix of frozen question order")
+    if any(int(row.get("request_count", 0)) == 0 and row.get("status") == "request_error"
+           and row.get("unresolved_usage") is not False for row in old_rows):
+        raise RuntimeError("resume source has an unresolved zero-request error")
+    return items[len(old_rows):]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--preflight-only", action="store_true")
+    mode.add_argument("--plan-only", action="store_true",
+                      help="print a deterministic, no-network plan and make zero provider requests")
     mode.add_argument("--execute", action="store_true")
     parser.add_argument("--max-provider-requests", type=_positive_request_cap, default=None,
                         help="hard run-level request cap; each request after the cap is blocked before transport")
@@ -222,18 +235,25 @@ def main() -> int:
                         help="disable QA generation/schema repair retries for a one-shot run")
     parser.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER)
     parser.add_argument("--resume", action="store_true",
-                        help="continue only arms with zero requests and zero cost in the prior report")
+                        help="write a new continuation report; preserve prior rows and run only missing questions")
+    parser.add_argument("--resume-from", type=Path,
+                        help="prior budget-blocked/incomplete report to continue without repeating attempted questions")
     parser.add_argument("--output", type=Path,
                         default=ROOT / "reports/pt15-public-four-arm-model-2026-12-03.json")
     args = parser.parse_args()
     ledger_path = args.ledger if args.ledger.is_absolute() else ROOT / args.ledger
     output = args.output if args.output.is_absolute() else ROOT / args.output
+    resume_from = (args.resume_from if args.resume_from is None or args.resume_from.is_absolute()
+                   else ROOT / args.resume_from)
     if not ledger_path.is_file():
         raise FileNotFoundError("reconciled local usage ledger missing")
-    if args.execute and output.exists() and not args.resume:
+    if args.execute and output.exists():
         raise FileExistsError("refusing to overwrite a prior one-time evaluation report")
-    if args.resume and (not args.execute or not output.is_file()):
-        raise ValueError("--resume requires --execute and an existing incomplete report")
+    if args.resume != (args.resume_from is not None):
+        raise ValueError("--resume and --resume-from must be used together")
+    if args.resume and (not (args.execute or args.preflight_only or args.plan_only) or output.exists()
+                        or not resume_from.is_file()):
+        raise ValueError("--resume requires a preflight/execute mode, new output path, and existing --resume-from report")
 
     if load_dotenv:
         load_dotenv(ROOT / ".env", override=False)
@@ -244,18 +264,38 @@ def main() -> int:
     remaining = round(cap - spent, 8)
     # Preserve legacy full-remaining-cap reservation unless a run-level request cap is set.
     reserve = _request_cap_reserve(args.max_provider_requests, remaining)
-    preflight = _preflight(ledger_path, reserve)
     plan = {"dataset_manifest_sha256": _sha(MANIFEST.read_bytes()),
+            "runner_sha256": _sha(Path(__file__).read_bytes()),
+            "qa_sha256": _sha((ROOT / "papertrail/qa.py").read_bytes()),
+            "provider_client_sha256": _sha((ROOT / "papertrail/local_llm.py").read_bytes()),
             "question_ids_sha256": ids_sha, "public_gold_sha256": gold_hashes,
             "question_count": len(items), "answerable": 13, "expected_refusal": 2,
             "arms": ARMS, "model": "deepseek-flash", "ledger_sha256": _sha(ledger_path.read_bytes()),
             "reserve_usd": reserve, "project_cap_usd": cap,
             "max_provider_requests": args.max_provider_requests,
             "disable_retries": args.disable_retries,
+            "resume_source_sha256": _sha(resume_from.read_bytes()) if args.resume else None,
             "max_request_cost_usd": round(_max_request_cost(2400), 8),
             "gold_sent_to_provider": False, "private_documents_included": False}
     plan_sha = _sha(json.dumps(plan, ensure_ascii=False, sort_keys=True,
                                separators=(",", ":")).encode("utf-8"))
+    if args.plan_only:
+        if args.resume:
+            prior = _json(resume_from)
+            if prior.get("status") not in {"incomplete", "budget_blocked", "partial"}:
+                raise RuntimeError("resume source must be incomplete, partial, or budget-blocked")
+            if (prior.get("dataset_manifest_sha256") != plan["dataset_manifest_sha256"]
+                    or prior.get("question_ids_sha256") != ids_sha
+                    or prior.get("public_gold_sha256") != gold_hashes
+                    or prior.get("question_count") != len(items)
+                    or prior.get("arms") is None):
+                raise RuntimeError("resume report does not match the frozen dataset")
+            for arm in prior["arms"].values():
+                _resume_pending_items(items, arm.get("question_results", []))
+        print(json.dumps({"status": "plan_ready_no_network", "plan": plan,
+                          "plan_sha256": plan_sha, "inference_calls": 0}, sort_keys=True))
+        return 0
+    preflight = _preflight(ledger_path, reserve)
     if args.preflight_only:
         print(json.dumps({**preflight, "plan_sha256": plan_sha,
                           "question_count": len(items), "arm_count": len(ARMS),
@@ -267,14 +307,24 @@ def main() -> int:
         return 0
 
     if args.resume:
-        report = _json(output)
-        if report.get("status") != "incomplete":
-            raise RuntimeError("resume requires an incomplete report")
-        if (report.get("dataset_manifest_sha256") != plan["dataset_manifest_sha256"]
-                or report.get("question_ids_sha256") != ids_sha
-                or report.get("public_gold_sha256") != gold_hashes
-                or report.get("question_count") != len(items)):
+        prior = _json(resume_from)
+        if prior.get("status") not in {"incomplete", "budget_blocked", "partial"}:
+            raise RuntimeError("resume source must be incomplete, partial, or budget-blocked")
+        if (prior.get("dataset_manifest_sha256") != plan["dataset_manifest_sha256"]
+                or prior.get("question_ids_sha256") != ids_sha
+                or prior.get("public_gold_sha256") != gold_hashes
+                or prior.get("question_count") != len(items)
+                or prior.get("arms") is None):
             raise RuntimeError("resume report does not match the frozen dataset")
+        report = json.loads(json.dumps(prior))
+        report.update({"status": "running", "created_at_utc": datetime.now(timezone.utc).isoformat(),
+                       "continued_from_sha256": _sha(resume_from.read_bytes()),
+                       "continuation_plan_sha256": plan_sha,
+                       "continuation_budget_start_usd": spent,
+                       "continuation_peak_cost_reserve_usd": reserve,
+                       "continuation_actual_spend_usd": 0.0,
+                       "continuation_inference_requests": 0})
+        report.pop("stop_reason", None)
     else:
         report = {"schema_version": 1, "status": "running", "created_at_utc": datetime.now(timezone.utc).isoformat(),
                   "plan_sha256": plan_sha, "dataset_manifest_sha256": plan["dataset_manifest_sha256"],
@@ -293,7 +343,7 @@ def main() -> int:
     os.environ["PAPERTRAIL_LLM_BUDGET_FILE"] = str(ledger_path)
     os.environ["PAPERTRAIL_LLM_BUDGET_USD"] = str(cap)
     initial = _ledger_snapshot(ledger_path)
-    starting_spend = float(report.get("budget_start_usd", initial[1]))
+    starting_spend = float(initial[1])
     request_budget = {"max_provider_requests": args.max_provider_requests,
                       "reserved_requests": 0}
     try:
@@ -305,20 +355,20 @@ def main() -> int:
                 shutil.copy2(ROOT / ".local" / f"{group}-development.sqlite3",
                              db_root / f"{group}-development.sqlite3")
             abort = False
+            continuation_rows: dict[str, list[dict]] = {}
             for arm_name, (search_mode, reflect_enabled) in ARMS.items():
-                if arm_name in report["arms"]:
-                    previous = report["arms"][arm_name]
-                    old_rows = previous.get("question_results", [])
+                previous = report["arms"].get(arm_name, {})
+                old_rows = previous.get("question_results", [])
+                if not args.resume and old_rows:
                     if previous.get("status") == "completed" and len(old_rows) == len(items):
                         continue
-                    retryable = (len(old_rows) == 1 and old_rows[0].get("status") == "request_error"
-                                 and old_rows[0].get("request_count") == 0
-                                 and old_rows[0].get("cost_upper_bound_usd") == 0
-                                 and old_rows[0].get("unresolved_usage") is False)
-                    if not args.resume or not retryable:
-                        raise RuntimeError("prior arm is not safely resumable without duplicate calls")
-                arm_rows = []
-                for item in items:
+                    raise RuntimeError("prior arm is not safely resumable without --resume-from")
+                pending_items = _resume_pending_items(items, old_rows)
+                arm_rows = list(old_rows)
+                new_rows = []
+                if not pending_items:
+                    continue
+                for item in pending_items:
                     before = _ledger_snapshot(ledger_path)
                     reserved_before = request_budget["reserved_requests"]
                     started = time.perf_counter()
@@ -363,6 +413,7 @@ def main() -> int:
                     row["prompt_tokens"] = after[2] - before[2]
                     row["completion_tokens"] = after[3] - before[3]
                     arm_rows.append(row)
+                    new_rows.append(row)
                     if abort:
                         break
                     is_last_question = item is items[-1]
@@ -403,14 +454,19 @@ def main() -> int:
                                            if completed else None),
                     "question_results": arm_rows,
                 }
+                continuation_rows[arm_name] = new_rows
                 report["status"] = "incomplete" if abort or len(arm_rows) != len(items) else "running"
                 current = _ledger_snapshot(ledger_path)
                 report["budget_spent_usd"] = current[1]
                 report["cost_upper_bound_usd"] = round(current[1] - starting_spend, 8)
+                report["continuation_actual_spend_usd"] = report["cost_upper_bound_usd"]
+                report["continuation_inference_requests"] = sum(
+                    int(row.get("request_count", 0)) for rows in continuation_rows.values() for row in rows)
                 report["inference_requests"] = sum(int(arm.get("requests", 0)) for arm in report["arms"].values())
-                report["request_budget"] = _run_budget_report(
+                report["continuation_request_budget"] = _run_budget_report(
                     args.max_provider_requests, request_budget["reserved_requests"],
-                    report["inference_requests"], reserve, round(current[1] - starting_spend, 8))
+                    report["continuation_inference_requests"], reserve, round(current[1] - starting_spend, 8))
+                report["request_budget"] = report["continuation_request_budget"]
                 output.parent.mkdir(parents=True, exist_ok=True)
                 output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 if abort:
@@ -424,9 +480,13 @@ def main() -> int:
             report["cost_upper_bound_usd"] = round(current[1] - starting_spend, 8)
             report["inference_requests"] = sum(int(arm.get("requests", 0)) for arm in report["arms"].values())
             report["actual_spend_usd"] = round(current[1] - starting_spend, 8)
-            report["request_budget"] = _run_budget_report(
+            report["continuation_actual_spend_usd"] = report["actual_spend_usd"]
+            report["continuation_inference_requests"] = sum(
+                int(row.get("request_count", 0)) for rows in continuation_rows.values() for row in rows)
+            report["continuation_request_budget"] = _run_budget_report(
                 args.max_provider_requests, request_budget["reserved_requests"],
-                report["inference_requests"], reserve, report["actual_spend_usd"])
+                report["continuation_inference_requests"], reserve, report["actual_spend_usd"])
+            report["request_budget"] = report["continuation_request_budget"]
             output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     except Exception:
         report["status"] = "incomplete"

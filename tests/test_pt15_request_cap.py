@@ -205,3 +205,27 @@ def test_pt15_request_error_report_adds_safe_missing_module_diagnostic():
         "error_type": "ModuleNotFoundError", "error_module": "fitz"}
     assert _request_error_details(ValueError("synthetic")) == {
         "error_type": "ValueError", "error_module": None}
+
+
+def test_pt15_resume_cli_requires_source_and_new_output(monkeypatch, tmp_path):
+    from scripts import evaluate_pt15_public_four_arm_once as runner
+
+    monkeypatch.setattr(sys, "argv", ["runner", "--execute", "--resume", "--output",
+                                      str(tmp_path / "new.json")])
+    with pytest.raises(ValueError, match="--resume and --resume-from"):
+        runner.main()
+
+
+def test_pt15_resume_preserves_attempted_rows_and_only_pending_suffix():
+    from scripts.evaluate_pt15_public_four_arm_once import _resume_pending_items
+
+    items = [{"id": f"Q{i}"} for i in range(4)]
+    prior = [{"id": "Q0", "status": "generated_partial", "request_count": 3},
+             {"id": "Q1", "status": "abstained", "request_count": 2}]
+    assert _resume_pending_items(items, prior) == items[2:]
+    assert _resume_pending_items(items, items) == []
+    with pytest.raises(RuntimeError, match="unique prefix"):
+        _resume_pending_items(items, [prior[1]])
+    with pytest.raises(RuntimeError, match="unresolved"):
+        _resume_pending_items(items, [{"id": "Q0", "status": "request_error",
+                                       "request_count": 0, "unresolved_usage": True}])

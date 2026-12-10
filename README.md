@@ -125,3 +125,5 @@ S4 使用 `python -m papertrail compare --db .local/papertrail.sqlite3 --topic "
 2026-12-09 P14-like 同页多证据回归扩展到 LLM rerank：修复前同页第二条 chunk 被 page-level 去重丢弃；当前按 chunk 排序并保留 SHA/页码/chunk ID，旧 `page_order` 响应仍兼容。假 provider 与增量/ACL/父上下文聚焦套件 **80 passed**，无真实模型调用。只证明合成检索候选保留，不代表 P14 答案或拒答质量；详见[阶段记录](docs/learning/p14-like-llm-rerank-chunk-retention-2026-12-09.md)。
 
 2026-12-09 新增合成端到端回归：页级增量复用、ACL 在 Top-K 前过滤、受 ACL 约束的 parent 回捞、fake provider QA、child quote 的 SHA/物理页码/原文核验串成同一测试；32 项相关回归通过。只在 pytest 临时目录生成 PDF，不读现存 PDF/gold，不调用模型。详见[端到端审计记录](docs/learning/incremental-acl-qa-e2e-2026-12-09.md)。
+
+2026-12-10 PT15 四臂真实生成复测因运行级 100 请求上限停止：向量与 BM25+BGE+RRF 各完成 15 行，但分别有 8 条 partial；Rerank 仅完成 2/15 行，Reflect 未启动。费用上界 `$0.04289154`，未超过 `$0.6048` 预留；报告状态 `budget_blocked`。现有结果不支持四臂端到端准确率或完整拒答率结论；只对已完成且可评分的拒答记录计算，不把 partial、incomplete、budget-blocked 记为正确拒答。后续续跑必须引用原报告，只处理尚未触发请求的问题，使用新输出和新鲜预检；已尝试请求不得自动重放。详见[PT15 复测报告](reports/pt15-public-four-arm-model-rerun-2026-12-10.json)。
