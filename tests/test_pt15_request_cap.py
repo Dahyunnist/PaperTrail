@@ -207,6 +207,47 @@ def test_pt15_request_error_report_adds_safe_missing_module_diagnostic():
         "error_type": "ValueError", "error_module": None}
 
 
+def test_pt15_qa_diagnostics_keep_counts_without_question_or_answer_text():
+    from scripts.evaluate_pt15_public_four_arm_once import _safe_qa_diagnostics
+
+    result = {"usage": {"_diagnostics": {
+        "retrieved_pages": 4, "screen_selected_pages": 2, "evidence_pages": 2,
+        "reviewed_claims": 3, "rejected_claims": 1, "unsupported_claims": 1,
+        "coverage_complete": False, "generation_retry_used": True,
+        "coverage_gaps": ["private gap text"],
+        "coverage_requirements": ["private requirement text"],
+        "subquestions": ["private question text"],
+        "refusal_stage": "coverage_partial",
+        "reflect": {"outcome": "insufficient", "raw": "private model text"},
+        "planning_error": None, "synthesis_error": "private exception text",
+    }}}
+
+    diagnostics = _safe_qa_diagnostics(result)
+
+    assert diagnostics == {
+        "retrieved_pages": 4, "screen_selected_pages": 2, "evidence_pages": 2,
+        "reviewed_claims": 3, "rejected_claims": 1, "unsupported_claims": 1,
+        "coverage_complete": False, "generation_retry_used": True,
+        "refusal_stage": "coverage_partial", "reflect_outcome": "insufficient",
+        "coverage_gaps_count": 1, "coverage_requirements_count": 1,
+        "subquestions_count": 1, "planning_error_present": False,
+        "synthesis_error_present": True,
+    }
+    serialized = json.dumps(diagnostics)
+    assert "private" not in serialized
+
+
+def test_pt15_qa_diagnostics_ignore_invalid_values():
+    from scripts.evaluate_pt15_public_four_arm_once import _safe_qa_diagnostics
+
+    assert _safe_qa_diagnostics({"usage": {"_diagnostics": {
+        "retrieved_pages": True, "coverage_complete": 1,
+        "refusal_stage": ["untrusted text"], "reflect": {"outcome": {"raw": "text"}},
+        "coverage_gaps": "not a list", "planning_error": None,
+        "synthesis_error": "private error",
+    }}}) == {"planning_error_present": False, "synthesis_error_present": True}
+
+
 def test_pt15_resume_cli_requires_source_and_new_output(monkeypatch, tmp_path):
     from scripts import evaluate_pt15_public_four_arm_once as runner
 

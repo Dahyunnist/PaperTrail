@@ -124,6 +124,41 @@ def _request_error_details(exc: Exception) -> dict[str, str | None]:
             "error_module": exc.name if isinstance(exc, ModuleNotFoundError) else None}
 
 
+def _safe_qa_diagnostics(result: dict) -> dict:
+    """Keep outcome diagnostics while excluding question, answer, and evidence text."""
+    usage = result.get("usage")
+    diagnostics = usage.get("_diagnostics") if isinstance(usage, dict) else None
+    if not isinstance(diagnostics, dict):
+        return {}
+    safe: dict[str, int | bool | str] = {}
+    for key in ("retrieved_pages", "screen_selected_pages", "evidence_pages",
+                "reviewed_claims", "rejected_claims", "unsupported_claims"):
+        value = diagnostics.get(key)
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+            safe[key] = value
+    for key in ("coverage_complete", "generation_retry_used"):
+        value = diagnostics.get(key)
+        if isinstance(value, bool):
+            safe[key] = value
+    refusal_stages = {"exact_serial_guard", "retrieval", "evidence_organization",
+                      "synthesis_or_review", "coverage_partial"}
+    refusal_stage = diagnostics.get("refusal_stage")
+    if isinstance(refusal_stage, str) and refusal_stage in refusal_stages:
+        safe["refusal_stage"] = refusal_stage
+    reflect = diagnostics.get("reflect")
+    reflect_outcome = reflect.get("outcome") if isinstance(reflect, dict) else None
+    if (isinstance(reflect_outcome, str)
+            and reflect_outcome in {"sufficient", "insufficient", "budget_blocked", "not_run"}):
+        safe["reflect_outcome"] = reflect_outcome
+    for key in ("coverage_gaps", "coverage_requirements", "subquestions"):
+        value = diagnostics.get(key)
+        if isinstance(value, list):
+            safe[key + "_count"] = len(value)
+    for key in ("planning_error", "synthesis_error"):
+        safe[key + "_present"] = bool(diagnostics.get(key))
+    return safe
+
+
 def _preflight(ledger_path: Path, reserve: float) -> dict:
     ledger = _json(ledger_path)
     if ledger.get("schema_version") != 2 or ledger.get("model_calls_allowed") is not True:
@@ -394,6 +429,7 @@ def main() -> int:
                                "status": result.get("status"),
                                "completion_state": result.get("completion_state"),
                                "evaluation_state": evaluation_state,
+                               "qa_diagnostics": _safe_qa_diagnostics(result),
                                "latency_ms": round((time.perf_counter() - started) * 1000, 2)}
                     except Exception as exc:
                         after_error = _json(ledger_path)
