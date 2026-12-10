@@ -246,7 +246,7 @@ def _request_cap_reserve(max_requests: int | None, remaining_cap_usd: float) -> 
     return round(max_requests * _max_request_cost(2_400), 8)
 
 
-def _resume_pending_items(items: list[dict], old_rows: list[dict]) -> list[dict]:
+def _resume_rows_and_pending(items: list[dict], old_rows: list[dict]) -> tuple[list[dict], list[dict]]:
     ids = [row.get("id") for row in old_rows]
     expected = [item["id"] for item in items]
     if ids != expected[:len(ids)] or len(set(ids)) != len(ids):
@@ -254,7 +254,17 @@ def _resume_pending_items(items: list[dict], old_rows: list[dict]) -> list[dict]
     if any(int(row.get("request_count", 0)) == 0 and row.get("status") == "request_error"
            and row.get("unresolved_usage") is not False for row in old_rows):
         raise RuntimeError("resume source has an unresolved zero-request error")
-    return items[len(old_rows):]
+    retry_blocked = [index for index, row in enumerate(old_rows)
+                     if int(row.get("request_count", 0)) == 0
+                     and row.get("completion_state") == "budget_blocked"]
+    if retry_blocked and retry_blocked != [len(old_rows) - 1]:
+        raise RuntimeError("zero-request budget-blocked row must be the final resume row")
+    preserved_rows = old_rows[:-1] if retry_blocked else old_rows
+    return preserved_rows, items[len(preserved_rows):]
+
+
+def _resume_pending_items(items: list[dict], old_rows: list[dict]) -> list[dict]:
+    return _resume_rows_and_pending(items, old_rows)[1]
 
 
 def main() -> int:
@@ -398,7 +408,10 @@ def main() -> int:
                     if previous.get("status") == "completed" and len(old_rows) == len(items):
                         continue
                     raise RuntimeError("prior arm is not safely resumable without --resume-from")
-                pending_items = _resume_pending_items(items, old_rows)
+                if args.resume:
+                    old_rows, pending_items = _resume_rows_and_pending(items, old_rows)
+                else:
+                    pending_items = _resume_pending_items(items, old_rows)
                 arm_rows = list(old_rows)
                 new_rows = []
                 if not pending_items:

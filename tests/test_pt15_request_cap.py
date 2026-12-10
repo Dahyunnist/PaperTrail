@@ -258,7 +258,9 @@ def test_pt15_resume_cli_requires_source_and_new_output(monkeypatch, tmp_path):
 
 
 def test_pt15_resume_preserves_attempted_rows_and_only_pending_suffix():
-    from scripts.evaluate_pt15_public_four_arm_once import _resume_pending_items
+    from scripts.evaluate_pt15_public_four_arm_once import (
+        _resume_pending_items, _resume_rows_and_pending,
+    )
 
     items = [{"id": f"Q{i}"} for i in range(4)]
     prior = [{"id": "Q0", "status": "generated_partial", "request_count": 3},
@@ -270,3 +272,30 @@ def test_pt15_resume_preserves_attempted_rows_and_only_pending_suffix():
     with pytest.raises(RuntimeError, match="unresolved"):
         _resume_pending_items(items, [{"id": "Q0", "status": "request_error",
                                        "request_count": 0, "unresolved_usage": True}])
+
+
+def test_pt15_resume_retries_only_final_zero_request_budget_blocked_row():
+    from scripts.evaluate_pt15_public_four_arm_once import _resume_rows_and_pending
+
+    items = [{"id": f"Q{i}"} for i in range(4)]
+    prior = [{"id": f"Q{i}", "status": "generated_partial", "request_count": 2}
+             for i in range(3)]
+    prior.append({"id": "Q3", "status": "abstained",
+                  "completion_state": "budget_blocked", "request_count": 0,
+                  "unresolved_usage": False})
+
+    preserved, pending = _resume_rows_and_pending(items, prior)
+
+    assert preserved == prior[:-1]
+    assert pending == items[3:]
+
+
+def test_pt15_resume_rejects_nonterminal_zero_request_budget_blocked_row():
+    from scripts.evaluate_pt15_public_four_arm_once import _resume_rows_and_pending
+
+    items = [{"id": f"Q{i}"} for i in range(3)]
+    prior = [{"id": "Q0", "completion_state": "budget_blocked", "request_count": 0},
+             {"id": "Q1", "status": "generated_partial", "request_count": 2}]
+
+    with pytest.raises(RuntimeError, match="final resume row"):
+        _resume_rows_and_pending(items, prior)
