@@ -1,58 +1,79 @@
 {
   "schema_version": 1,
   "status": "partial_four_arm_evaluation",
-  "created_at_utc": "2026-12-11T03:06:03Z",
+  "created_at_utc": "2026-12-11T03:20:36Z",
   "dataset_role": "public_development_diagnostic",
   "question_count": 15,
   "answerable_questions": 13,
   "expected_refusals": 2,
   "gold_sent_to_provider": false,
   "private_documents_included": false,
-  "plan_sha256": "343da8cc28c007be55d5992c5ceb14455efe827ba427e47e00cbbfe93755d1",
-  "run": {
-    "continuation_provider_requests": 100,
-    "continuation_cost_upper_bound_usd": 0.0430386,
-    "cumulative_provider_requests_across_source_and_continuation": 200,
-    "cumulative_project_spend_upper_bound_usd": 0.81387414,
+  "approved_plans": [
+    {"sha256": "4d2950487623c32d213bc64a35bde2f28148cd0e9c1e6c4aab1a63ffb218ca5b", "provider_requests": 100, "cost_upper_bound_usd": 0.04645842},
+    {"sha256": "343da8cc28c007be55d5992c5ceb14455efe827ba427e47e00cbbfe93755d1", "provider_requests": 100, "cost_upper_bound_usd": 0.0430386},
+    {"sha256": "2c534fc4cbaeb851a9ebd81885f08b47c02f342fccaeeaeb50125f0153c488e2", "provider_requests": 100, "cost_upper_bound_usd": 0.04680426}
+  ],
+  "run_totals": {
+    "provider_requests": 300,
+    "evaluation_cost_upper_bound_usd": 0.13630128,
+    "project_spend_upper_bound_usd": 0.8606784,
     "project_cap_usd": 1.5,
-    "stop_reason": "max_provider_requests_reached"
+    "latest_stop_reason": "max_provider_requests_reached"
   },
-  "local_answer_artifact": {
-    "path": ".tmp/pt15-four-arm-67535d83970747b6b7ee6ff9485c51a9/answers-local.jsonl",
-    "sha256": "554cb2945d0244ee2dc9f2131b1e7c24b5bd6b8b10c6b734c75f5485bb79cbb2",
-    "record_count": 27,
-    "contains_question_gold_or_source_quotes": false
-  },
-  "arms": {
-    "vector": {
-      "cumulative_requests": 53,
-      "rows": "15/15",
-      "completed_partial_incomplete_budget_blocked": [3, 11, 1, 0],
-      "model_reported_complete_answerable": "0/13",
-      "expected_page_cited": "9/13",
-      "correct_expected_refusals": "2/2",
-      "answerable_refusals": 1,
-      "semantic_review": "not_scored; prior run did not retain generated answer text"
+  "source_reports": [
+    "reports/pt15-public-four-arm-resume-local-answers-2026-12-11.json",
+    "reports/pt15-vector-hybrid-answer-capture-2026-12-11.json"
+  ],
+  "local_answer_artifacts": [
+    {
+      "path": ".tmp/pt15-four-arm-67535d83970747b6b7ee6ff9485c51a9/answers-local.jsonl",
+      "sha256": "554cb2945d0244ee2dc9f2131b1e7c24b5bd6b8b10c6b734c75f5485bb79cbb2",
+      "record_count": 27
     },
-    "hybrid_bge_rrf": {
-      "cumulative_requests": 50,
-      "rows": "15/15",
-      "completed_partial_incomplete_budget_blocked": [6, 7, 2, 0],
-      "model_reported_complete_answerable": "1/13",
+    {
+      "path": ".tmp/pt15-four-arm-d79744e9f899493cbf58faf01002b730/answers-local.jsonl",
+      "sha256": "a0d1a7197b6237d07d9d168b28d8414810c912abfabd38d85c2a79b8225270b4",
+      "record_count": 29
+    }
+  ],
+  "latest_arm_results": {
+    "vector": {
+      "cumulative_requests": 105,
+      "latest_rows": "15/15",
+      "latest_completed_partial_incomplete_budget_blocked": [11, 2, 2, 0],
+      "model_reported_complete_answerable": "7/13",
       "expected_page_cited": "8/13",
       "correct_expected_refusals": "2/2",
-      "answerable_refusals": 3,
-      "semantic_review": "not_scored; prior run did not retain generated answer text"
+      "answerable_refusals": 2,
+      "rubric_review_of_model_complete_answers": {
+        "correct": ["PT7-03", "PT8-03", "PT10-03"],
+        "partial": ["PT10-02", "PT11-01"],
+        "incorrect": ["PT7-02", "PT8-02"]
+      }
+    },
+    "hybrid_bge_rrf": {
+      "cumulative_requests": 98,
+      "latest_rows": "14/15",
+      "latest_completed_partial_incomplete_budget_blocked": [10, 3, 0, 1],
+      "model_reported_complete_answerable": "6/12 observed answerable questions",
+      "expected_page_cited": "8/12 observed answerable questions",
+      "correct_expected_refusals": "2/2",
+      "answerable_refusals": 2,
+      "rubric_review_of_model_complete_answers": {
+        "correct": ["PT7-03", "PT10-01", "PT10-03"],
+        "partial": ["PT7-01", "PT10-02"],
+        "incorrect": ["PT7-02"]
+      }
     },
     "rerank": {
       "cumulative_requests": 52,
-      "rows": "15/15",
-      "completed_partial_incomplete_budget_blocked": [12, 2, 1, 0],
+      "latest_rows": "15/15",
+      "latest_completed_partial_incomplete_budget_blocked": [12, 2, 1, 0],
       "model_reported_complete_answerable": "8/13",
       "expected_page_cited": "9/13",
       "correct_expected_refusals": "2/2",
       "answerable_refusals": 2,
-      "single_reviewer_complete_answer_rubric_review": {
+      "rubric_review_of_model_complete_answers": {
         "correct": ["PT7-03", "PT8-01", "PT10-01", "PT10-03"],
         "partial": ["PT10-02", "PT11-01"],
         "incorrect": ["PT7-02", "PT8-02"]
@@ -60,24 +81,30 @@
     },
     "reflect": {
       "cumulative_requests": 45,
-      "rows": "11/15",
-      "completed_partial_incomplete_budget_blocked": [8, 2, 0, 1],
+      "latest_rows": "11/15",
+      "latest_completed_partial_incomplete_budget_blocked": [8, 2, 0, 1],
       "model_reported_complete_answerable": "4/9 observed answerable questions",
       "expected_page_cited": "5/9 observed answerable questions",
       "correct_expected_refusals": "2/2",
       "answerable_refusals": 2,
-      "single_reviewer_complete_answer_rubric_review": {
+      "rubric_review_of_model_complete_answers": {
         "correct": ["PT7-03", "PT8-01"],
         "partial": [],
         "incorrect": ["PT7-02", "PT8-02"]
       }
     }
   },
-  "review_method": "One post-hoc rubric reviewer compared retained generated answers with the frozen public gold rubric. This is not independent human validation.",
+  "complete_answer_review_totals": {
+    "model_reported_complete_answers_reviewed": 25,
+    "rubric_correct": 12,
+    "rubric_partial": 6,
+    "rubric_incorrect": 7
+  },
+  "review_method": "Single post-hoc rubric review by Codex against the frozen public gold rubric. Not independent human validation.",
   "limitations": [
-    "This is an exposed public development set; results do not establish held-out or production accuracy.",
-    "The prior vector and hybrid run did not retain generated answer text, so those arms have no semantic rubric score.",
-    "The request cap stopped Reflect at 11 of 15 rows; the four-arm run is incomplete.",
-    "Model-reported completeness and expected-page citation are not semantic answer accuracy."
+    "Exposed public development questions; results do not establish held-out or production accuracy.",
+    "Hybrid stopped at 14/15 rows and Reflect at 11/15 after the 100-request cap.",
+    "Model-reported completeness and expected-page citation are not semantic answer accuracy.",
+    "The one-reviewer rubric labels are diagnostic, not a blinded or inter-rater validated benchmark."
   ]
 }
