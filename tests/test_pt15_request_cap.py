@@ -248,6 +248,40 @@ def test_pt15_qa_diagnostics_ignore_invalid_values():
     }}}) == {"planning_error_present": False, "synthesis_error_present": True}
 
 
+def test_pt15_local_answer_artifact_keeps_text_but_excludes_question_gold_and_source_text(tmp_path):
+    from scripts.evaluate_pt15_public_four_arm_once import (
+        _append_local_answer, _local_answer_record,
+    )
+
+    result = {
+        "status": "generated_claims_reviewed",
+        "completion_state": "complete",
+        "answer": "A generated synthetic answer.",
+        "question": "private question text",
+        "gold": "private gold text",
+        "claims": [{
+            "text": "A generated claim.",
+            "support_evidence": [{"sha256": "a" * 64, "pdf_page": 7,
+                                  "quote": "private source quote", "path": "private.pdf"}],
+        }],
+    }
+
+    record = _local_answer_record("PT7-01", "纯向量", result)
+    path = tmp_path / "answers-local.jsonl"
+    digest = _append_local_answer(path, record)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    serialized = json.dumps(saved, ensure_ascii=False)
+
+    assert len(digest) == 64
+    assert saved["answer"] == "A generated synthetic answer."
+    assert saved["claims"] == [{"text": "A generated claim.",
+                                "citations": [{"sha256": "a" * 64, "pdf_page": 7}]}]
+    assert "private question text" not in serialized
+    assert "private gold text" not in serialized
+    assert "private source quote" not in serialized
+    assert "private.pdf" not in serialized
+
+
 def test_pt15_resume_cli_requires_source_and_new_output(monkeypatch, tmp_path):
     from scripts import evaluate_pt15_public_four_arm_once as runner
 

@@ -231,6 +231,40 @@ def _safe_qa_diagnostics(result: dict) -> dict:
     return safe
 
 
+def _local_answer_record(question_id: str, arm: str, result: dict) -> dict[str, object]:
+    """Keep generated text for offline scoring; never include question, gold, or source text."""
+    answer = result.get("answer")
+    answer_text = answer[:12000] if isinstance(answer, str) else ""
+    claims = []
+    raw_claims = result.get("claims")
+    for claim in raw_claims[:12] if isinstance(raw_claims, list) else []:
+        if not isinstance(claim, dict):
+            continue
+        text = claim.get("text")
+        if not isinstance(text, str):
+            continue
+        references = claim.get("support_evidence") or [claim.get("evidence", {})]
+        citations = []
+        for reference in references:
+            if not isinstance(reference, dict):
+                continue
+            sha256 = reference.get("sha256")
+            page = reference.get("pdf_page")
+            if isinstance(sha256, str) and len(sha256) == 64 and type(page) is int:
+                citations.append({"sha256": sha256, "pdf_page": page})
+        claims.append({"text": text[:4000], "citations": citations})
+    return {"question_id": question_id, "arm": arm,
+            "status": result.get("status"), "completion_state": result.get("completion_state"),
+            "answer": answer_text, "claims": claims}
+
+
+def _append_local_answer(path: Path, record: dict[str, object]) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+    return _sha_file(path)
+
+
 def _preflight(ledger_path: Path, reserve: float) -> dict:
     ledger = _json(ledger_path)
     if ledger.get("schema_version") != 2 or ledger.get("model_calls_allowed") is not True:
@@ -463,6 +497,7 @@ def main() -> int:
                   "disable_retries": args.disable_retries,
                   "peak_cost_reserve_usd": reserve,
                   "actual_spend_usd": 0.0}
+    report.setdefault("local_answer_artifacts", [])
 
     os.environ["PAPERTRAIL_LLM_PROVIDER"] = "openai-compatible"
     os.environ["PAPERTRAIL_LLM_MODEL"] = "deepseek-flash"
@@ -477,6 +512,8 @@ def main() -> int:
                                      disable_retries=args.disable_retries) as request_budget:
             db_root = ROOT / ".tmp" / f"pt15-four-arm-{uuid.uuid4().hex}"
             database_by_group, index_provenance = _prepare_fresh_public_indexes(db_root)
+            local_answer_path = db_root / "answers-local.jsonl"
+            answer_record_count = 0
             report["retrieval_index_provenance"] = index_provenance
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -507,6 +544,18 @@ def main() -> int:
                                         conversation_id=f"pt15-{uuid.uuid4()}", limit=EVIDENCE_LIMIT,
                                         mode=search_mode, generate=True,
                                         reflect_enabled=reflect_enabled)
+                        answer_hash = _append_local_answer(
+                            local_answer_path, _local_answer_record(item["id"], arm_name, result))
+                        answer_record_count += 1
+                        answer_artifact = {
+                            "path": local_answer_path.relative_to(ROOT).as_posix(),
+                            "sha256": answer_hash,
+                            "answer_records": answer_record_count,
+                        }
+                        report["local_answer_artifacts"] = [
+                            artifact for artifact in report["local_answer_artifacts"]
+                            if artifact.get("path") != answer_artifact["path"]
+                        ] + [answer_artifact]
                         claims = result.get("claims", [])
                         answered = bool(claims)
                         citations = [claim.get("evidence", {}) for claim in claims]
