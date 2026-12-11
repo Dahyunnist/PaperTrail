@@ -335,6 +335,15 @@ def _classify_run(arm_states: set[str], *, stop_reason: str | None = None,
     return "incomplete"
 
 
+def _selected_run_status(arm_results: dict[str, dict], selected_names: list[str], *,
+                         stop_reason: str | None = None, aborted: bool = False) -> str:
+    selected = [arm_results.get(name) for name in selected_names]
+    states = {arm.get("status") for arm in selected if isinstance(arm, dict)}
+    incomplete = aborted or any(not isinstance(arm, dict) or not arm.get("status")
+                                for arm in selected)
+    return _classify_run(states, stop_reason=stop_reason, incomplete=incomplete)
+
+
 def _run_budget_report(max_requests: int | None, reserved_requests: int,
                        actual_requests: int, reserved_usd: float,
                        actual_spend_usd: float) -> dict:
@@ -661,10 +670,9 @@ def main() -> int:
                 output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 if abort:
                     break
-            arm_states = {arm.get("status") for arm in report["arms"].values()}
-            report["status"] = _classify_run(
-                arm_states, stop_reason=report.get("stop_reason"),
-                incomplete=abort or len(arm_states) != len(selected_arms))
+            report["status"] = _selected_run_status(
+                report["arms"], list(selected_arms),
+                stop_reason=report.get("stop_reason"), aborted=abort)
             current = _ledger_snapshot(ledger_path)
             report["budget_spent_usd"] = current[1]
             report["cost_upper_bound_usd"] = round(current[1] - starting_spend, 8)

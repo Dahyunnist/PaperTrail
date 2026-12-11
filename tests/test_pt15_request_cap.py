@@ -302,6 +302,18 @@ def test_pt15_arm_selection_defaults_to_four_and_accepts_two_arm_run():
         _select_arms(["纯向量", "纯向量"])
 
 
+def test_pt15_selected_run_status_ignores_unselected_arms_and_duplicate_states():
+    from scripts.evaluate_pt15_public_four_arm_once import _selected_run_status
+
+    results = {"纯向量": {"status": "partial"},
+               "BM25+BGE+RRF": {"status": "partial"},
+               "完整Reflect": {"status": "budget_blocked"}}
+
+    assert _selected_run_status(results, ["纯向量", "BM25+BGE+RRF"]) == "partial"
+    assert _selected_run_status(results, ["纯向量"]) == "partial"
+    assert _selected_run_status(results, ["Rerank"]) == "incomplete"
+
+
 def test_pt15_resume_preserves_attempted_rows_and_only_pending_suffix():
     from scripts.evaluate_pt15_public_four_arm_once import (
         _resume_pending_items, _resume_rows_and_pending,
