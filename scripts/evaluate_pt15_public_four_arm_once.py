@@ -352,6 +352,14 @@ def _request_cap_reserve(max_requests: int | None, remaining_cap_usd: float) -> 
     return round(max_requests * _max_request_cost(2_400), 8)
 
 
+def _select_arms(requested: list[str] | None) -> dict[str, tuple[str, bool]]:
+    if requested is None:
+        return dict(ARMS)
+    if len(requested) != len(set(requested)):
+        raise ValueError("arm selection must not contain duplicates")
+    return {name: ARMS[name] for name in requested}
+
+
 def _resume_rows_and_pending(items: list[dict], old_rows: list[dict]) -> tuple[list[dict], list[dict]]:
     ids = [row.get("id") for row in old_rows]
     expected = [item["id"] for item in items]
@@ -384,6 +392,8 @@ def main() -> int:
                         help="hard run-level request cap; each request after the cap is blocked before transport")
     parser.add_argument("--disable-retries", action="store_true",
                         help="disable QA generation/schema repair retries for a one-shot run")
+    parser.add_argument("--arms", nargs="+", choices=tuple(ARMS),
+                        help="select arms for a separately budgeted run; defaults to all four")
     parser.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER)
     parser.add_argument("--resume", action="store_true",
                         help="write a new continuation report; preserve prior rows and run only missing questions")
@@ -392,6 +402,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path,
                         default=ROOT / "reports/pt15-public-four-arm-model-2026-12-03.json")
     args = parser.parse_args()
+    selected_arms = _select_arms(args.arms)
     ledger_path = args.ledger if args.ledger.is_absolute() else ROOT / args.ledger
     output = args.output if args.output.is_absolute() else ROOT / args.output
     resume_from = (args.resume_from if args.resume_from is None or args.resume_from.is_absolute()
@@ -430,7 +441,7 @@ def main() -> int:
             "index_strategy": "fresh group-isolated indexes rebuilt from hash-verified public PDFs; persistent under .tmp",
             "question_count": len(items), "answerable": 13, "expected_refusal": 2,
             "evidence_limit": EVIDENCE_LIMIT,
-            "arms": ARMS, "model": "deepseek-flash", "ledger_sha256": _sha(ledger_path.read_bytes()),
+            "arms": selected_arms, "model": "deepseek-flash", "ledger_sha256": _sha(ledger_path.read_bytes()),
             "reserve_usd": reserve, "project_cap_usd": cap,
             "max_provider_requests": args.max_provider_requests,
             "disable_retries": args.disable_retries,
@@ -458,7 +469,7 @@ def main() -> int:
     preflight = _preflight(ledger_path, reserve)
     if args.preflight_only:
         print(json.dumps({**preflight, "plan_sha256": plan_sha,
-                          "question_count": len(items), "arm_count": len(ARMS),
+                          "question_count": len(items), "arm_count": len(selected_arms),
                           "reserve_usd": reserve,
                           "max_provider_requests": args.max_provider_requests,
                           "disable_retries": args.disable_retries,
@@ -519,7 +530,7 @@ def main() -> int:
             output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             abort = False
             continuation_rows: dict[str, list[dict]] = {}
-            for arm_name, (search_mode, reflect_enabled) in ARMS.items():
+            for arm_name, (search_mode, reflect_enabled) in selected_arms.items():
                 previous = report["arms"].get(arm_name, {})
                 old_rows = previous.get("question_results", [])
                 if not args.resume and old_rows:
@@ -596,7 +607,7 @@ def main() -> int:
                     if abort:
                         break
                     is_last_question = item is items[-1]
-                    is_last_arm = arm_name == next(reversed(ARMS))
+                    is_last_arm = arm_name == next(reversed(selected_arms))
                     if (args.max_provider_requests is not None
                             and request_budget["reserved_requests"] >= args.max_provider_requests
                             and not (is_last_question and is_last_arm)):
@@ -653,7 +664,7 @@ def main() -> int:
             arm_states = {arm.get("status") for arm in report["arms"].values()}
             report["status"] = _classify_run(
                 arm_states, stop_reason=report.get("stop_reason"),
-                incomplete=abort or len(arm_states) != len(ARMS))
+                incomplete=abort or len(arm_states) != len(selected_arms))
             current = _ledger_snapshot(ledger_path)
             report["budget_spent_usd"] = current[1]
             report["cost_upper_bound_usd"] = round(current[1] - starting_spend, 8)

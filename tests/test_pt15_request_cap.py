@@ -291,6 +291,17 @@ def test_pt15_resume_cli_requires_source_and_new_output(monkeypatch, tmp_path):
         runner.main()
 
 
+def test_pt15_arm_selection_defaults_to_four_and_accepts_two_arm_run():
+    from scripts.evaluate_pt15_public_four_arm_once import ARMS, _select_arms
+
+    assert list(_select_arms(None)) == list(ARMS)
+    selected = _select_arms(["纯向量", "BM25+BGE+RRF"])
+    assert list(selected) == ["纯向量", "BM25+BGE+RRF"]
+    assert selected == {name: ARMS[name] for name in selected}
+    with pytest.raises(ValueError, match="duplicates"):
+        _select_arms(["纯向量", "纯向量"])
+
+
 def test_pt15_resume_preserves_attempted_rows_and_only_pending_suffix():
     from scripts.evaluate_pt15_public_four_arm_once import (
         _resume_pending_items, _resume_rows_and_pending,
