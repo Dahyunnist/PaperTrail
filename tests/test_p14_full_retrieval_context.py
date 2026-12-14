@@ -26,6 +26,8 @@ class P14FullRetrievalContextTests(unittest.TestCase):
         self.assertEqual(p14_02["status"], "generated_claims_reviewed")
 
         readme = (root / "README.md").read_text(encoding="utf-8")
+        assert "(DEVELOPMENT.md)" in readme
+        readme = (root / "DEVELOPMENT.md").read_text(encoding="utf-8")
         learning_note = (
             root / "docs/learning/p14-full-retrieval-context-2026-12-02.md"
         ).read_text(encoding="utf-8")
