@@ -1,0 +1,28 @@
+{
+  "synthetic_only": true,
+  "model_calls": 0,
+  "turns": [
+    {
+      "rank": 1,
+      "citation_valid": true,
+      "exact_fact_supported": true,
+      "stale_rejected": true,
+      "followup": false,
+      "status": "verified_excerpts",
+      "sha256": "52d9964d5e6749e36541774e1e7b4842126f7f7e622a6381227def04aa81061d"
+    },
+    {
+      "rank": 1,
+      "citation_valid": false,
+      "exact_fact_supported": false,
+      "stale_rejected": true,
+      "followup": true,
+      "status": "abstained",
+      "sha256": "0ffa3adbfa4c03be559ca8caeee7f087b7f928766cee6c7974236e1e27e9b39a"
+    }
+  ],
+  "recall_at_5": 1.0,
+  "mrr_at_5": 1.0,
+  "refused": true,
+  "semantic_accuracy": null
+}

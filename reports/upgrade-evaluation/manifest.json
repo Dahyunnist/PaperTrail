@@ -1,0 +1,36 @@
+{
+  "scope": "exposed synthetic development regression",
+  "cases": {
+    "topic": "Zebracal",
+    "versions": [
+      42,
+      73
+    ],
+    "missing": "Unindexedomega"
+  },
+  "questions": 3,
+  "answerable": 2,
+  "negative": 1,
+  "baseline": "f7ce481",
+  "head": "a48b4bbd8db7f1c90b79a5b742c750b79ca50564",
+  "runtime": "Windows CPython 3.12.14",
+  "image": null,
+  "mode": "bm25",
+  "generate": false,
+  "model_calls": 0,
+  "cost_usd": 0,
+  "sha256": {
+    "requirements-dev.lock": "2f1c2a9e44cb6509b2be8d5db9879835df35948307a36b8b9c3eaca4b2eca81e",
+    "scripts/demo_verified_turns.py": "b06a6d2e3b1fd20edf20ff495d381acd7b8aeb798be61680f391f033e36cce25",
+    "papertrail/qa.py": "6528cec7870a4d1e4414ee3836c4c4916858cd7f0f36b42b83e0c81e1efce297",
+    "reports/upgrade-evaluation/after.json": "49c1aac7f267eb45b52c261305718809c8e94694abde50ac43045f418b7a31fa",
+    "reports/upgrade-evaluation/baseline.json": "49c1aac7f267eb45b52c261305718809c8e94694abde50ac43045f418b7a31fa",
+    "reports/upgrade-evaluation/verified.json": "a1653fceaab00e71e7f40f1ff6217073765fcd4b77a43dd547c0c2d2fbca2073"
+  },
+  "tests": {
+    "passed": 130,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 66.31
+  }
+}
