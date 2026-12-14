@@ -97,13 +97,13 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
             recent = [dict(row) for row in conn.execute(
                 "SELECT c.conversation_id,c.title,c.updated_at,COUNT(t.turn_id) AS turns "
                 "FROM qa_conversations c LEFT JOIN qa_turns t ON t.conversation_id=c.conversation_id "
-                "WHERE c.owner_id=? GROUP BY c.conversation_id "
-                "ORDER BY c.updated_at DESC LIMIT 8", (g.principal.user_id,))]
+                "WHERE c.owner_id=? AND c.tenant_id IS ? GROUP BY c.conversation_id "
+                "ORDER BY c.updated_at DESC LIMIT 8", (g.principal.user_id, g.principal.tenant_id))]
         finally:
             conn.close()
         conversation_id = request.args.get("conversation_id", "")
         try:
-            turns = (conversation_history(app.config["DATABASE"], conversation_id, g.principal.user_id)
+            turns = (conversation_history(app.config["DATABASE"], conversation_id, g.principal.user_id, g.principal.tenant_id)
                      if conversation_id else [])
         except ValueError:
             abort(404)
@@ -201,7 +201,7 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
     @app.get("/api/answer-eval/<conversation_id>.jsonl")
     def answer_eval_export(conversation_id: str) -> Any:
         try:
-            turns = conversation_history(app.config["DATABASE"], conversation_id, g.principal.user_id)
+            turns = conversation_history(app.config["DATABASE"], conversation_id, g.principal.user_id, g.principal.tenant_id)
         except ValueError:
             abort(404)
         if not turns:
@@ -263,8 +263,8 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
             owned_turn = conn.execute(
                 "SELECT t.turn_id FROM qa_turns t JOIN qa_conversations c "
                 "ON c.conversation_id=t.conversation_id "
-                "WHERE t.turn_id=? AND c.conversation_id=? AND c.owner_id=?",
-                (turn_id, conversation_id, g.principal.user_id)).fetchone()
+                "WHERE t.turn_id=? AND c.conversation_id=? AND c.owner_id=? AND c.tenant_id IS ?",
+                (turn_id, conversation_id, g.principal.user_id, g.principal.tenant_id)).fetchone()
         finally:
             conn.close()
         if not owned_turn:

@@ -858,3 +858,21 @@ def test_qa_conversations_do_not_share_follow_up_memory(tmp_path):
     separate = ask(db, "And its columns?", conversation_id="conversation-two")
     assert first["context_query"] is None
     assert separate["context_query"] is None
+
+
+def test_same_user_cannot_reuse_conversation_across_tenants(tmp_path, monkeypatch):
+    from papertrail import qa
+
+    db = tmp_path / "scope.sqlite3"
+    first = ask(db, "Synthetic topic", generate=False, principal_id="reader", principal_tenant_id="red")
+    cid = first["conversation_id"]
+    for tenant in ("blue", None):
+        with pytest.raises(ValueError, match="conversation not found"):
+            ask(db, "And it?", cid, generate=False, principal_id="reader", principal_tenant_id=tenant)
+        with pytest.raises(ValueError, match="conversation not found"):
+            conversation_history(db, cid, "reader", tenant)
+    assert len(conversation_history(db, cid, "reader", "red")) == 1
+    monkeypatch.setattr(qa, "configured_model", lambda: "fake")
+    monkeypatch.setattr(qa, "chat_json", lambda *a, **kw: pytest.fail("planned before authorization"))
+    with pytest.raises(ValueError, match="conversation not found"):
+        ask(db, "Compare both studies", cid, principal_id="reader", principal_tenant_id="blue")

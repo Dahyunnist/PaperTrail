@@ -228,6 +228,8 @@ def _ensure_qa_schema(conn: sqlite3.Connection) -> None:
     """)
     columns = {row[1] for row in conn.execute("PRAGMA table_info(qa_turns)")}
     conversation_columns = {row[1] for row in conn.execute("PRAGMA table_info(qa_conversations)")}
+    if "tenant_id" not in conversation_columns:
+        conn.execute("ALTER TABLE qa_conversations ADD COLUMN tenant_id TEXT")
     if "owner_id" not in conversation_columns:
         conn.execute("ALTER TABLE qa_conversations ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'local-dev'")
     if "coverage_json" not in columns:
@@ -241,6 +243,15 @@ def _ensure_qa_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE qa_trajectories ADD COLUMN run_json TEXT NOT NULL DEFAULT '{}'")
     if "reviewer_id" not in trajectory_columns:
         conn.execute("ALTER TABLE qa_trajectories ADD COLUMN reviewer_id TEXT")
+
+
+def _conversation_exists(conn: sqlite3.Connection, conversation_id: str,
+                         owner: str, tenant: str | None) -> bool:
+    row = conn.execute("SELECT owner_id, tenant_id FROM qa_conversations WHERE conversation_id=?",
+                       (conversation_id,)).fetchone()
+    if row and (row["owner_id"] != owner or row["tenant_id"] != tenant):
+        raise ValueError("conversation not found")
+    return row is not None
 
 
 def _validate_quote(path: str, sha256: str, page_number: int, quote: str,
@@ -813,28 +824,24 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
     subquestions = [question]
     planning_error = None
     plan_usage: dict[str, Any] | None = None
-    if model and _requires_decomposition(question):
-        try:
-            plan = _plan_subquestions(question, model)
-            subquestions = plan["subquestions"]
-            plan_usage = plan["usage"]
-        except (RuntimeError, ValueError) as exc:
-            planning_error = str(exc)
     conn = open_database(database)
     try:
         _ensure_qa_schema(conn)
         index_revision = int(conn.execute(
             "SELECT value FROM app_metadata WHERE key='index_revision'").fetchone()[0])
+        owner = _conversation_exists(conn, conversation_id, principal_id, principal_tenant_id)
         previous = conn.execute(
-            "SELECT t.question FROM qa_turns t JOIN qa_conversations c USING(conversation_id) "
-            "WHERE t.conversation_id=? AND c.owner_id=? ORDER BY t.created_at DESC LIMIT 1",
-            (conversation_id, principal_id)).fetchone()
-        owner = conn.execute("SELECT owner_id FROM qa_conversations WHERE conversation_id=?",
-                             (conversation_id,)).fetchone()
-        if owner and owner["owner_id"] != principal_id:
-            raise ValueError("conversation not found")
+            "SELECT question FROM qa_turns WHERE conversation_id=? ORDER BY rowid DESC LIMIT 1",
+            (conversation_id,)).fetchone()
         if previous is None and owner:
             raise ValueError("该对话尚无历史问题")
+        if model and _requires_decomposition(question):
+            try:
+                plan = _plan_subquestions(question, model)
+                subquestions = plan["subquestions"]
+                plan_usage = plan["usage"]
+            except (RuntimeError, ValueError) as exc:
+                planning_error = str(exc)
         context_query, retrieval_query = _rewrite_followup_query(
             previous["question"] if previous else None, question)
         search_queries = subquestions if len(subquestions) > 1 else [retrieval_query]
@@ -1231,11 +1238,11 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
     conn = open_database(database)
     try:
         _ensure_qa_schema(conn)
-        exists = conn.execute("SELECT 1 FROM qa_conversations WHERE conversation_id=?",
-                              (conversation_id,)).fetchone()
-        if not exists:
-            conn.execute("INSERT INTO qa_conversations(conversation_id,title,created_at,updated_at,owner_id) VALUES(?,?,?,?,?)",
-                         (conversation_id, question[:120], now, now, principal_id))
+        conn.execute("BEGIN IMMEDIATE")
+        if not _conversation_exists(conn, conversation_id, principal_id, principal_tenant_id):
+            conn.execute("INSERT INTO qa_conversations(conversation_id,title,created_at,updated_at,owner_id,tenant_id) "
+                         "VALUES(?,?,?,?,?,?)",
+                         (conversation_id, question[:120], now, now, principal_id, principal_tenant_id))
         else:
             conn.execute("UPDATE qa_conversations SET updated_at=? WHERE conversation_id=?",
                          (now, conversation_id))
@@ -1318,13 +1325,11 @@ def _add_usage(left: dict[str, Any] | None, right: dict[str, Any] | None) -> dic
 
 
 def conversation_history(database: Path, conversation_id: str,
-                         principal_id: str = "local-dev") -> list[dict[str, Any]]:
+                         principal_id: str = "local-dev", principal_tenant_id: str | None = None) -> list[dict[str, Any]]:
     conn = open_database(database)
     try:
         _ensure_qa_schema(conn)
-        owner = conn.execute("SELECT owner_id FROM qa_conversations WHERE conversation_id=?",
-                             (conversation_id,)).fetchone()
-        if not owner or owner["owner_id"] != principal_id:
+        if not _conversation_exists(conn, conversation_id, principal_id, principal_tenant_id):
             raise ValueError("conversation not found")
         turns = conn.execute("SELECT * FROM qa_turns WHERE conversation_id=? ORDER BY created_at",
                              (conversation_id,)).fetchall()
