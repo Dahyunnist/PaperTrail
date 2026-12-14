@@ -310,8 +310,16 @@ def _term_overlap(query_terms: set[str], sentence_terms: set[str]) -> int:
     """Count exact or close word-form matches without changing source quotations."""
     exact = query_terms & sentence_terms
     unmatched = query_terms - exact
+    # Regular nominalizations only. Keep the similarity threshold for other terms.
+    def word_similarity(query: str, term: str) -> float:
+        if query.endswith(("ment", "ments")):
+            stem = query.removesuffix("s").removesuffix("ment")
+            if len(stem) >= 6 and term == stem + ("d" if stem.endswith("e") else "ed"):
+                return 1.0
+        return SequenceMatcher(None, query, term).ratio()
+
     candidates = sorted(
-        ((SequenceMatcher(None, query, term).ratio(), query, term)
+        ((word_similarity(query, term), query, term)
          for query in unmatched if len(query) >= 5
          for term in sentence_terms if len(term) >= 5), reverse=True)
     matched_queries: set[str] = set()

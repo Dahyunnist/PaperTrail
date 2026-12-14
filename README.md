@@ -2,6 +2,12 @@
 
 面向本地科研文献的可核查证据检索项目。核心设计是“证据账本 + 文献版本谱系”：每条答案论断最终要能回到具体文件版本、PDF 页码和短证据片段。
 
+## 离线入口
+
+Windows CPython 3.12.14，按下文安装 requirements-dev.lock 后运行 `python -m scripts.demo_verified_turns`。只在新临时目录生成合成 PDF，入库后从 42 换版至 73，追问核对新页与 SHA，旧引用失效，另测一次无证据拒答。默认 BM25，无生成请求。会话绑定用户和租户；旧库空租户记录仅限原用户的空租户身份。
+
+[复跑与恢复](docs/demo.md) · [架构与风险](docs/architecture-audit.md) · [合成轨迹](reports/upgrade-evaluation/verified.json) · [面试说明](docs/interview-notes.md)
+
 ## 当前阶段
 
 S0–S5 已完成。最终产品体验与证据边界见 [产品契约](docs/product-contract.md)；各阶段记录见 [S0](docs/learning/stage-S0.md)、[S1](docs/learning/stage-S1.md)、[S2](docs/learning/stage-S2.md)、[S3](docs/learning/stage-S3.md)、[S4](docs/learning/stage-S4.md)和 [S5](docs/learning/stage-S5.md)。
@@ -85,7 +91,7 @@ py -3.12 -m venv .venv
 
 每阶段形成独立 Git 提交，提交 message 使用中文。
 
-检索命令支持 `--mode bm25|vector|hybrid|bge|hybrid_bge|hybrid_bge_wide|hybrid_bge_rerank`；LLM rerank 需要配置 OpenAI-compatible model。页面排序实验可用 `python -m papertrail.evaluate --compare --modes hybrid_bge_wide hybrid_bge_rerank ...`。当前保持默认 `bm25`。需要重建潜在向量索引时使用 `python -m papertrail vector-build`。可用 `python -m papertrail index --ocr-fallback ...` 对低文本 PDF 页尝试本机 Tesseract OCR；OCR 文本会标为派生内容，不可直接作为引用。
+检索命令支持 `--mode bm25|vector|hybrid|bge|hybrid_bge|hybrid_bge_wide|hybrid_bge_dense_rerank|hybrid_bge_rerank`；LLM rerank 需要配置 OpenAI-compatible model。页面排序实验可用 `python -m papertrail.evaluate --compare --modes hybrid_bge_wide hybrid_bge_rerank ...`。当前保持默认 `bm25`。需要重建潜在向量索引时使用 `python -m papertrail vector-build`。可用 `python -m papertrail index --ocr-fallback ...` 对低文本 PDF 页尝试本机 Tesseract OCR；OCR 文本会标为派生内容，不可直接作为引用。
 
 2026-12-07 增加 schema v6 页指纹、缓存版面块、内容寻址 chunk 和版本映射；旧数据库可回填，旧 FTS 仍为主检索，内容级 FTS 仅影子对照。每页布局 SHA 覆盖块类型、边界框、文本 span 几何/样式、图像尺寸与哈希、页面几何及矢量绘图，捕获文本相同但布局变化；因此每次换版仍提取 PDF 字典和绘图作指纹。布局、文本 SHA、解析器版本、section 前态均匹配时复用解析块并跳过 splitter；布局变化重解析并重建该页 chunk。为兼容旧检索仍创建新版本 chunk 映射及旧 FTS 行。合成布局、删除原子性与现有迁移/S1/ACL/生命周期/S3 相关套件共 97 项测试通过。索引换版事务失败保持所有旧/新 FTS、page maps、共享内容与 revision 原样；删除也同步清理证据，向量工件靠 revision 在下次查询惰性重建。真实库 parity、并发迁移及备份回滚仍未验证。详见[页内容迁移记录](docs/learning/page-content-migration-2026-12-07.md)。
 
