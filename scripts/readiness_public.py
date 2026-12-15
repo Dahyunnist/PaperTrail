@@ -31,7 +31,7 @@ def load(path):
 
 
 def prepare():
-    if sha(MANIFEST) != "8850a682195d2860c4a4026fc8e24bf1358dae3c89789ed9ea220ca55ba8ef3d":
+    if hashlib.sha256(MANIFEST.read_bytes().replace(b"\r\n", b"\n")).hexdigest() != "17a360878f723b4260f817c34c446a45dcf9b2b499519cc6c5c7f5d4b5cae819":
         raise ValueError("manifest drift")
     m = load(MANIFEST)
     gold = Path(m["gold_file"])
@@ -120,10 +120,18 @@ def score():
                                     **{k: metrics([c[k] for c in cases if c[k]])
                                        for k in ("page", "chunk")})
         print(mode, report["arms"][mode]["page"], report["arms"][mode]["chunk"])
-    save(Path("reports/resume-readiness/retrieval.json"), report)
+    save(WORK / "retrieval.json", report)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("step", choices=["prepare", "predict", "score"])
-    globals()[parser.parse_args().step]()
+    parser.add_argument("--run", default="readiness")
+    args = parser.parse_args()
+    if not args.run.isidentifier():
+        parser.error("--run requires a simple identifier")
+    WORK = Path(".tmp") / args.run
+    DB = WORK / DB.name
+    QUESTIONS = WORK / QUESTIONS.name
+    LABELS = WORK / LABELS.name
+    globals()[args.step]()

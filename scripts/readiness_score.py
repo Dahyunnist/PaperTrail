@@ -42,9 +42,15 @@ def score():
                                         "exception") if k in row}
             cases.append(dict(id=qid, arm=arm, **case, **checks(row, labels[qid])))
     report.pop("provider_balance_usd", None)
+    report["preflight"] = {k: report.pop(k) for k in
+                           ("status", "inference_calls", "checked_at_utc", "models_ok")}
+    report["inference_calls"] = sum(c.get("requests", 0) for c in cases)
+    report["cost_upper_usd"] = round(sum(c.get("cost_upper_usd", 0) for c in cases), 9)
+    report["status"] = ("partial" if any(c["state"] not in ("success", "abstain")
+                                         for c in cases) else "completed")
     report.update(cases=cases, counts=dict(Counter(r["state"] for r in cases)),
                   answer_accuracy=None, scope="exposed_development", scorer=sha(Path(__file__)))
-    save(Path("reports/resume-readiness/generation.json"), report)
+    save(Path("reports/resume-readiness/paired.json"), report)
 
 
 if __name__ == "__main__":

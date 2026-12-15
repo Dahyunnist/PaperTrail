@@ -24,3 +24,28 @@ def test_offline_score_checks_unit_version_and_abstention():
     assert checks(row, label)["strict_literal_match"]
     for state in ("partial", "budget_blocked", "error", "not_run"):
         assert checks(dict(state=state), dict(label, abstain=True))["correct_refusal"] is None
+
+
+def test_compaction_preserves_cited_noncontiguous_id():
+    import json
+    from papertrail.qa import _hosted_json_prompt
+    prompt = _hosted_json_prompt("test", {
+        "claims": [{"evidence_ids": [7]}],
+        "evidence": [{"id": i, "quote": "x" * 400} for i in range(8)]})
+    ids = [entry["id"] for entry in json.loads(prompt)["evidence"]]
+    assert 7 in ids and len(ids) < 8
+
+
+def test_redacted_paired_report_keeps_blocked_cells():
+    from pathlib import Path
+    from scripts.readiness_public import load
+    report = load(Path("reports/resume-readiness/paired.json"))
+    cases = report["cases"]
+    assert len(cases) == len({(c["arm"], c["id"]) for c in cases}) == 24
+    assert report["inference_calls"] == sum(c["requests"] for c in cases) == 79
+    assert report["preflight"]["inference_calls"] == 0
+    assert report["answer_accuracy"] is None and report["status"] == "partial"
+    assert all(c["requests"] <= 4 for c in cases)
+    assert all(not {"claims", "answer", "question", "quote", "evidence"} & c.keys() for c in cases)
+    blocked = [c for c in cases if c["state"] == "budget_blocked"]
+    assert len(blocked) == 8 and all(c["correct_refusal"] is None for c in blocked)

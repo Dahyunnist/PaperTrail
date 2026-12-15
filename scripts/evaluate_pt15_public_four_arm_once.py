@@ -416,12 +416,12 @@ def main() -> int:
     output = args.output if args.output.is_absolute() else ROOT / args.output
     resume_from = (args.resume_from if args.resume_from is None or args.resume_from.is_absolute()
                    else ROOT / args.resume_from)
+    if args.resume != (args.resume_from is not None):
+        raise ValueError("--resume and --resume-from must be used together")
     if not ledger_path.is_file():
         raise FileNotFoundError("reconciled local usage ledger missing")
     if args.execute and output.exists():
         raise FileExistsError("refusing to overwrite a prior one-time evaluation report")
-    if args.resume != (args.resume_from is not None):
-        raise ValueError("--resume and --resume-from must be used together")
     if args.resume and (not (args.execute or args.preflight_only or args.plan_only) or output.exists()
                         or not resume_from.is_file()):
         raise ValueError("--resume requires a preflight/execute mode, new output path, and existing --resume-from report")
