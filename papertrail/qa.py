@@ -245,6 +245,31 @@ def _ensure_qa_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE qa_trajectories ADD COLUMN reviewer_id TEXT")
 
 
+def history_sources_visible(conn, conversation_id, owner, tenant, *, followup=False):
+    """Recheck all cited versions before releasing any part of a stored answer."""
+    refs = conn.execute("SELECT evidence_json FROM qa_claims JOIN qa_turns USING(turn_id) "
+                        "WHERE conversation_id=?", (conversation_id,))
+    checked = set()
+    for row in refs:
+        primary = json.loads(row[0])
+        for ref in [primary, *(primary.get("support_evidence") or [])]:
+            key = (ref.get("version_id"), ref.get("sha256"), ref.get("path"))
+            if key in checked:
+                continue
+            version, sha, path = key
+            current = conn.execute(
+                "SELECT v.version_id,v.sha256 FROM paper_versions v "
+                "JOIN collections col USING(collection_id) JOIN source_locations l USING(version_id) "
+                "WHERE l.absolute_path=? AND " + collection_read_predicate("col"),
+                (path, *collection_read_params(owner, tenant))).fetchall()
+            # A follow-up uses only the previous question, never an obsolete answer.
+            if not any((followup or (v[0], v[1]) == (version, sha)) and
+                       Path(path).is_file() and _hash(Path(path)) == v[1] for v in current):
+                return False
+            checked.add(key)
+    return True
+
+
 def _conversation_exists(conn: sqlite3.Connection, conversation_id: str,
                          owner: str, tenant: str | None) -> bool:
     row = conn.execute("SELECT owner_id, tenant_id FROM qa_conversations WHERE conversation_id=?",
@@ -838,6 +863,9 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
         index_revision = int(conn.execute(
             "SELECT value FROM app_metadata WHERE key='index_revision'").fetchone()[0])
         owner = _conversation_exists(conn, conversation_id, principal_id, principal_tenant_id)
+        if owner and not history_sources_visible(conn, conversation_id, principal_id, principal_tenant_id,
+                                                followup=True):
+            raise ValueError("conversation not found")
         previous = conn.execute(
             "SELECT question FROM qa_turns WHERE conversation_id=? ORDER BY rowid DESC LIMIT 1",
             (conversation_id,)).fetchone()
@@ -1338,6 +1366,8 @@ def conversation_history(database: Path, conversation_id: str,
     try:
         _ensure_qa_schema(conn)
         if not _conversation_exists(conn, conversation_id, principal_id, principal_tenant_id):
+            raise ValueError("conversation not found")
+        if not history_sources_visible(conn, conversation_id, principal_id, principal_tenant_id):
             raise ValueError("conversation not found")
         turns = conn.execute("SELECT * FROM qa_turns WHERE conversation_id=? ORDER BY created_at",
                              (conversation_id,)).fetchall()

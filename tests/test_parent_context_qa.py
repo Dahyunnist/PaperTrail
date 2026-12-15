@@ -236,3 +236,34 @@ def test_cross_page_parent_context_is_page_scoped_and_keeps_sha_page_ref(tmp_pat
     assert citation["sha256"] == _hash(source)
     assert citation["pdf_page"] == 2
     assert "PAGE_ONE_ONLY_MARKER" not in citation["quote"]
+
+
+def test_revoked_reader_loses_history_export_and_followup(tmp_path):
+    import pytest
+    from papertrail.access import Principal
+    from papertrail.qa import conversation_history
+    from papertrail.web import create_app
+
+    db, source = _indexed_parent_db(tmp_path)
+    with sqlite3.connect(db) as conn:
+        tenant = conn.execute("SELECT tenant_id FROM collections").fetchone()[0]
+    grant_collection_access(db, "local-dev-default", tenant, "reader", "reader", granted_by="workspace-a")
+    turn = ask(db, "CHILD_RESULT_UNIQUE", generate=False, principal_id="reader", principal_tenant_id=tenant)
+    assert turn["claims"]
+    cid = turn["conversation_id"]
+    client = create_app(db, tmp_path / "uploads", principal_provider=lambda: Principal("reader", tenant)).test_client()
+    url = f"/api/answer-eval/{cid}.jsonl"
+    assert client.get(url).status_code == 200
+    with pytest.raises(ValueError):
+        conversation_history(db, cid, "reader", "other")
+    with sqlite3.connect(db) as conn:
+        conn.execute("DELETE FROM collection_memberships WHERE user_id='reader'")
+    assert client.get(url).status_code == 404
+    assert cid.encode() not in client.get("/").data
+    with pytest.raises(ValueError):
+        conversation_history(db, cid, "reader", tenant)
+    with pytest.raises(ValueError):
+        ask(db, "And it?", cid, generate=False, principal_id="reader", principal_tenant_id=tenant)
+    grant_collection_access(db, "local-dev-default", tenant, "reader", "reader", granted_by="workspace-a")
+    source.write_bytes(source.read_bytes() + b"changed")
+    assert client.get(url).status_code == 404

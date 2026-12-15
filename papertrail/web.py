@@ -19,7 +19,7 @@ import yaml
 from .access import LOCAL_PRINCIPAL, Principal, document_metadata, read_evidence, search_papers
 from .audit import _hash
 from .compare import add_gap_candidate, compare_papers, comparison_report, label_evidence
-from .qa import ask, conversation_history
+from .qa import ask, conversation_history, history_sources_visible
 from .reward import rate_trajectory
 from .s1_index import open_database
 from .jobs import enqueue_index, get_job
@@ -98,7 +98,8 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
                 "SELECT c.conversation_id,c.title,c.updated_at,COUNT(t.turn_id) AS turns "
                 "FROM qa_conversations c LEFT JOIN qa_turns t ON t.conversation_id=c.conversation_id "
                 "WHERE c.owner_id=? AND c.tenant_id IS ? GROUP BY c.conversation_id "
-                "ORDER BY c.updated_at DESC LIMIT 8", (g.principal.user_id, g.principal.tenant_id))]
+                "ORDER BY c.updated_at DESC LIMIT 8", (g.principal.user_id, g.principal.tenant_id))
+                if history_sources_visible(conn, row["conversation_id"], g.principal.user_id, g.principal.tenant_id)]
         finally:
             conn.close()
         conversation_id = request.args.get("conversation_id", "")
@@ -265,6 +266,9 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
                 "ON c.conversation_id=t.conversation_id "
                 "WHERE t.turn_id=? AND c.conversation_id=? AND c.owner_id=? AND c.tenant_id IS ?",
                 (turn_id, conversation_id, g.principal.user_id, g.principal.tenant_id)).fetchone()
+            if owned_turn and not history_sources_visible(conn, conversation_id, g.principal.user_id,
+                                                        g.principal.tenant_id):
+                abort(404)
         finally:
             conn.close()
         if not owned_turn:

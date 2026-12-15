@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .s1_index import open_database
-from .qa import _ensure_qa_schema
+from .qa import _ensure_qa_schema, history_sources_visible
 
 RATING_BASE = {"correct": 1.0, "partially_correct": 0.5, "incorrect": -1.0,
                "abstention_correct": 0.5, "abstention_wrong": -0.5}
@@ -51,10 +51,13 @@ def trajectory_rows(database: Path) -> list[dict[str, Any]]:
     conn = open_database(database)
     try:
         _ensure_qa_schema(conn)
-        rows = conn.execute("SELECT q.*,t.question,t.answer,t.retrieval_mode,t.context_query "
-                            "FROM qa_trajectories q JOIN qa_turns t USING(turn_id) ORDER BY q.created_at").fetchall()
+        rows = conn.execute("SELECT q.*,t.conversation_id,t.question,t.answer,t.retrieval_mode,t.context_query "
+                            "FROM qa_trajectories q JOIN qa_turns t USING(turn_id) JOIN qa_conversations c USING(conversation_id) "
+                            "WHERE c.owner_id='local-dev' AND c.tenant_id IS NULL ORDER BY q.created_at").fetchall()
         output = []
         for row in rows:
+            if not history_sources_visible(conn, row["conversation_id"], "local-dev", None):
+                continue
             claims = conn.execute("SELECT ordinal,claim_text,evidence_json FROM qa_claims WHERE turn_id=? ORDER BY ordinal",
                                   (row["turn_id"],)).fetchall()
             output.append({**dict(row), "retrieval": json.loads(row["retrieval_json"]),
