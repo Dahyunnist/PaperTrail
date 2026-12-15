@@ -1,0 +1,79 @@
+{
+  "report_sha256": "915a40a3775d930c27d517eeece4d973365544e39db13646e0f3d3936d51e506",
+  "prior_sha256": "7abd8e2e67fff2414dd5d0d5746d53b1a7ad6367e5e33d51474904e228255fcd",
+  "plan_sha256": "22700eefcbcb40b143a8f55288d1db2c95a633061598eab718a6cdf4f977e64e",
+  "arms": {
+    "\u7eaf\u5411\u91cf": {
+      "attempted": 15,
+      "states": {
+        "partial": 11,
+        "completed": 3,
+        "incomplete": 1
+      },
+      "answerable_completed": 1,
+      "refused_expected_completed": 2,
+      "correct_refusals": 2,
+      "model_complete": 0,
+      "cited_expected_page": 0,
+      "semantic_accuracy": null
+    },
+    "BM25+BGE+RRF": {
+      "attempted": 15,
+      "states": {
+        "completed": 6,
+        "partial": 7,
+        "incomplete": 2
+      },
+      "answerable_completed": 4,
+      "refused_expected_completed": 2,
+      "correct_refusals": 2,
+      "model_complete": 1,
+      "cited_expected_page": 1,
+      "semantic_accuracy": null
+    },
+    "Rerank": {
+      "attempted": 15,
+      "states": {
+        "partial": 2,
+        "completed": 12,
+        "incomplete": 1
+      },
+      "answerable_completed": 10,
+      "refused_expected_completed": 2,
+      "correct_refusals": 2,
+      "model_complete": 8,
+      "cited_expected_page": 8,
+      "semantic_accuracy": null
+    },
+    "\u5b8c\u6574Reflect": {
+      "attempted": 15,
+      "states": {
+        "partial": 2,
+        "completed": 11,
+        "budget_blocked": 1,
+        "incomplete": 1
+      },
+      "answerable_completed": 9,
+      "refused_expected_completed": 2,
+      "correct_refusals": 2,
+      "model_complete": 7,
+      "cited_expected_page": 7,
+      "semantic_accuracy": null
+    }
+  },
+  "added": 4,
+  "requests": 17,
+  "cost_usd": 0.00575514,
+  "new_states": {
+    "completed": 3,
+    "incomplete": 1
+  },
+  "prompt_tokens": 9429,
+  "completion_tokens": 739,
+  "new_latency_ms": [
+    4175.72,
+    2637.32,
+    6612.07,
+    3165.2
+  ]
+}
