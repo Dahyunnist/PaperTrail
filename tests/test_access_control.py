@@ -5,9 +5,11 @@ import sqlite3
 from pathlib import Path
 
 import fitz
+import pytest
 import yaml
 
 from papertrail.access import (Principal, assign_version_to_collection, create_collection,
+                               grant_collection_access,
                                authorized_version_ids, read_evidence, search_papers)
 from papertrail.mcp_server import _call, _resource_list, handle
 from papertrail.s1_index import index_selection, open_database
@@ -70,6 +72,67 @@ def test_collection_acl_filters_search_and_direct_evidence_reads(tmp_path):
             assert str(exc) == "original paper not found"
         else:
             raise AssertionError("cross-owner evidence read was allowed")
+
+
+def test_legacy_collection_migration_preserves_owner_and_seeds_tenant_membership(tmp_path):
+    database = tmp_path / "legacy.sqlite3"
+    conn = sqlite3.connect(database)
+    conn.execute("CREATE TABLE collections(collection_id TEXT PRIMARY KEY,owner_id TEXT NOT NULL)")
+    conn.execute("INSERT INTO collections VALUES('legacy-library','legacy-owner')")
+    conn.commit()
+    conn.close()
+
+    migrated = open_database(database)
+    try:
+        collection = migrated.execute(
+            "SELECT collection_id,owner_id,tenant_id FROM collections WHERE collection_id='legacy-library'").fetchone()
+        member = migrated.execute(
+            "SELECT tenant_id,user_id,access_level FROM collection_memberships "
+            "WHERE collection_id='legacy-library'").fetchone()
+        assert tuple(collection) == ("legacy-library", "legacy-owner", "legacy-owner")
+        assert tuple(member) == ("legacy-owner", "legacy-owner", "owner")
+        assert migrated.execute("SELECT value FROM app_metadata WHERE key='acl_schema_version'").fetchone()[0] == "1"
+    finally:
+        migrated.close()
+
+
+def test_tenant_reader_is_prefiltered_and_cannot_cross_tenant(tmp_path):
+    database, rows = _indexed_library(tmp_path)
+    create_collection(database, "shared-library", "library-owner", tenant_id="tenant-red")
+    conn = open_database(database)
+    try:
+        version_id = conn.execute("SELECT version_id FROM paper_versions WHERE sha256=?",
+                                  (rows[1]["sha256"],)).fetchone()[0]
+    finally:
+        conn.close()
+    assign_version_to_collection(database, version_id, "shared-library")
+    grant_collection_access(database, "shared-library", "tenant-red", "tenant-reader", "reader",
+                            granted_by="library-owner")
+
+    assert authorized_version_ids(database, "tenant-reader", "tenant-red") == {version_id}
+    assert authorized_version_ids(database, "tenant-reader", "tenant-blue") == set()
+    assert {row["sha256"] for row in search_papers(
+        database, "collection evidence", Principal("tenant-reader", "tenant-red"))} == {rows[1]["sha256"]}
+    with pytest.raises(ValueError, match="original paper not found"):
+        read_evidence(database, rows[1]["sha256"], 1, Principal("tenant-reader", "tenant-blue"))
+
+    grant_collection_access(database, "shared-library", "tenant-red", "tenant-editor", "editor",
+                            granted_by="library-owner")
+    assert authorized_version_ids(database, "tenant-editor", "tenant-red") == {version_id}
+    assert authorized_version_ids(database, "tenant-editor", None) == set()
+    with pytest.raises(PermissionError, match="collection owner required"):
+        grant_collection_access(database, "shared-library", "tenant-red", "tenant-intruder", "reader",
+                                granted_by="tenant-reader")
+    assert authorized_version_ids(database, "tenant-intruder", "tenant-red") == set()
+
+    conn = open_database(database)
+    try:
+        conn.execute("UPDATE collections SET tenant_id='tenant-green' WHERE collection_id='shared-library'")
+        conn.commit()
+    finally:
+        conn.close()
+    assert authorized_version_ids(database, "tenant-reader", "tenant-red") == set()
+    assert authorized_version_ids(database, "tenant-reader", "tenant-green") == set()
 
 
 def test_acl_search_scans_past_stale_ranked_rows_to_fill_limit(tmp_path, monkeypatch):

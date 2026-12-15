@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .s1_index import open_database
+from .acl_sql import collection_read_params, collection_read_predicate
+from .s1_index import _collect_unreferenced_chunk_contents, open_database
 
 
 def ensure_workspace_schema(conn: sqlite3.Connection) -> None:
@@ -81,7 +82,8 @@ def delete_note(database: Path, note_id: str) -> bool:
         conn.close()
 
 
-def library_documents(database: Path, owner_id: str = "local-dev") -> list[dict[str, Any]]:
+def library_documents(database: Path, owner_id: str = "local-dev",
+                      tenant_id: str | None = None) -> list[dict[str, Any]]:
     conn = open_database(database)
     try:
         ensure_workspace_schema(conn)
@@ -92,8 +94,9 @@ def library_documents(database: Path, owner_id: str = "local-dev") -> list[dict[
             "FROM paper_versions v JOIN papers p ON p.paper_id=v.paper_id "
             "JOIN collections col ON col.collection_id=v.collection_id "
             "LEFT JOIN source_locations l ON l.version_id=v.version_id "
-            "WHERE col.owner_id=? GROUP BY v.version_id "
-            "ORDER BY p.title_candidate,v.indexed_at DESC", (owner_id,)).fetchall()
+            "WHERE " + collection_read_predicate("col") + " GROUP BY v.version_id "
+            "ORDER BY p.title_candidate,v.indexed_at DESC",
+            collection_read_params(owner_id, tenant_id)).fetchall()
         return [{**dict(row), "low_text_pages": json.loads(row["low_text_pages_json"]),
                  "source_roots": (row["source_roots"] or "").split(",")}
                 for row in rows]
@@ -169,6 +172,7 @@ def remove_upload(database: Path, upload_id: str, upload_root: Path,
                     paper_id = conn.execute("SELECT paper_id FROM paper_versions WHERE version_id=?",
                                             (upload["version_id"],)).fetchone()
                     conn.execute("DELETE FROM paper_versions WHERE version_id=?", (upload["version_id"],))
+                    _collect_unreferenced_chunk_contents(conn)
                     if paper_id and not conn.execute("SELECT 1 FROM paper_versions WHERE paper_id=?",
                                                      (paper_id[0],)).fetchone():
                         conn.execute("DELETE FROM papers WHERE paper_id=?", (paper_id[0],))

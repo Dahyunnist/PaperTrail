@@ -277,9 +277,11 @@ def test_web_uses_configured_retrieval_mode_and_evidence_limit(tmp_path, monkeyp
     import papertrail.web as web
 
     seen = {}
-    def fake_ask(database, question, conversation_id, *, limit, mode, principal_id):
+    def fake_ask(database, question, conversation_id, *, limit, mode, principal_id,
+                 principal_tenant_id):
         seen.update(database=database, question=question, conversation_id=conversation_id,
-                    limit=limit, mode=mode, principal_id=principal_id)
+                    limit=limit, mode=mode, principal_id=principal_id,
+                    principal_tenant_id=principal_tenant_id)
         return {"claims": [{}], "conversation_id": "demo-conversation"}
     monkeypatch.setattr(web, "ask", fake_ask)
     app = _local_demo_app(tmp_path / "workspace.sqlite3", tmp_path / "uploads")
@@ -291,6 +293,7 @@ def test_web_uses_configured_retrieval_mode_and_evidence_limit(tmp_path, monkeyp
     assert seen["mode"] == "hybrid_bge_wide"
     assert seen["limit"] == 8
     assert seen["principal_id"] == "local-dev"
+    assert seen["principal_tenant_id"] is None
 
 
 def test_web_requires_trusted_principal_when_authentication_is_required(tmp_path):
@@ -370,3 +373,20 @@ def test_job_status_does_not_expose_internal_failure_details(tmp_path, monkeypat
     assert payload["error"] == safe_error
     assert "synthetic-private-root" not in response.get_data(as_text=True)
     assert "synthetic-secret" not in response.get_data(as_text=True)
+
+
+def test_same_user_in_other_tenant_cannot_list_export_or_review(tmp_path):
+    from papertrail.access import Principal
+    from papertrail.qa import ask
+
+    db = tmp_path / "tenant.sqlite3"
+    turn = ask(db, "RedOnlyMarker", generate=False, principal_id="reader", principal_tenant_id="red")
+    cid = turn["conversation_id"]
+    app = create_app(db, tmp_path / "uploads", principal_provider=lambda: Principal("reader", "blue"))
+    client = app.test_client()
+    home = client.get("/")
+    assert home.status_code == 200 and b"RedOnlyMarker" not in home.data
+    assert client.get(f"/?conversation_id={cid}").status_code == 404
+    assert client.get(f"/api/answer-eval/{cid}.jsonl").status_code == 404
+    assert client.post(f"/qa/{cid}/{turn['turn_id']}/review",
+                       data={"_csrf": _csrf(home), "rating": "good"}).status_code == 404

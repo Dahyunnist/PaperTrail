@@ -44,3 +44,9 @@ python -m papertrail web --db .local/papertrail.sqlite3 --sources .local/sources
 ---
 
 [开发记录与评测说明](DEVELOPMENT.md)
+
+## 验证文献换版后的追问
+
+运行 `python -m scripts.demo_verified_turns`，默认 BM25。演示使用合成 PDF，核对换版后的页码、旧引用失效和证据不足时的拒答。
+
+[演示指南](docs/demo.md) · [架构审计](docs/architecture-audit.md) · [评测记录](reports/upgrade-evaluation/)

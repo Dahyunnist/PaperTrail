@@ -8,7 +8,8 @@ import pytest
 import yaml
 
 from papertrail.access import (Principal, assign_version_to_collection, authorized_version_ids,
-                               create_collection, document_metadata, read_evidence, search_papers)
+                               create_collection, document_metadata, grant_collection_access,
+                               read_evidence, search_papers)
 from papertrail.retrieval import vector_search
 from papertrail.semantic import bge_search
 from papertrail.mcp_server import _call, _resource_list, handle
@@ -53,7 +54,9 @@ def test_acl_filters_before_fts_limit_and_web_search(tmp_path):
         ("owned.pdf", "workspacecandidate evidence marker. "
          "A local-only source remains available after workspace filtering. " * 12),
     ])
-    create_collection(database, "workspace-b", "workspace-b-user")
+    create_collection(database, "workspace-b", "workspace-owner", tenant_id="tenant-red")
+    grant_collection_access(database, "workspace-b", "tenant-red", "workspace-b-user", "reader",
+                            granted_by="workspace-owner")
     conn = open_database(database)
     try:
         foreign_versions = conn.execute(
@@ -69,17 +72,24 @@ def test_acl_filters_before_fts_limit_and_web_search(tmp_path):
                         principal_id="local-dev")
     assert [row["sha256"] for row in local_rows] == [owned_sha]
     foreign_rows = search(database, "workspacecandidate", limit=1, source_type="original_pdf",
-                           principal_id="workspace-b-user")
+                           principal_id="workspace-b-user", principal_tenant_id="tenant-red")
     assert foreign_rows and foreign_rows[0]["rank_score"] > local_rows[0]["rank_score"]
     assert search(database, "workspacecandidate", limit=1, source_type="original_pdf",
                   principal_id="no-access") == []
 
     local_client = create_app(database, principal_provider=lambda: Principal("local-dev")).test_client()
+    member_client = create_app(database, principal_provider=lambda: Principal(
+        "workspace-b-user", "tenant-red")).test_client()
     denied_client = create_app(database, principal_provider=lambda: Principal("no-access")).test_client()
     local_response = local_client.get("/api/search?q=workspacecandidate&limit=1")
+    member_response = member_client.get("/api/search?q=workspacecandidate&limit=1")
     denied_response = denied_client.get("/api/search?q=workspacecandidate&limit=1")
     assert local_response.status_code == 200
     assert [row["sha256"] for row in local_response.json["results"]] == [owned_sha]
+    assert member_response.status_code == 200
+    assert all(row["sha256"] != owned_sha for row in member_response.json["results"])
+    assert all(row["sha256"] in {item["sha256"] for item in rows[:5]}
+               for row in member_response.json["results"])
     assert denied_response.status_code == 200 and denied_response.json["results"] == []
 
 
@@ -89,7 +99,9 @@ def test_vector_candidates_are_filtered_before_scoring_and_top_k(tmp_path, monke
         ("foreign.pdf", foreign_text),
         ("owned.pdf", "vectorworkspace marker owned candidate with enough text for indexing. " * 12),
     ])
-    create_collection(database, "workspace-b", "workspace-b-user")
+    create_collection(database, "workspace-b", "workspace-owner", tenant_id="tenant-red")
+    grant_collection_access(database, "workspace-b", "tenant-red", "workspace-b-user", "reader",
+                            granted_by="workspace-owner")
     conn = open_database(database)
     try:
         versions = {row["sha256"]: row["version_id"] for row in conn.execute(
@@ -120,9 +132,11 @@ def test_vector_candidates_are_filtered_before_scoring_and_top_k(tmp_path, monke
     monkeypatch.setattr(retrieval, "_vector_dependencies", lambda: (None, np, None, None, normalize))
     monkeypatch.setattr(retrieval, "_load_index", lambda _database, _artifact: bundle)
 
-    local_result = vector_search(database, "vectorworkspace", limit=1, principal_id="local-dev")
-    assert [row["sha256"] for row in local_result] == [rows[1]["sha256"]]
-    assert vector_search(database, "vectorworkspace", limit=1, principal_id="no-access") == []
+    local_result = vector_search(database, "vectorworkspace", limit=1, principal_id="workspace-b-user",
+                                 principal_tenant_id="tenant-red")
+    assert [row["sha256"] for row in local_result] == [rows[0]["sha256"]]
+    assert vector_search(database, "vectorworkspace", limit=1, principal_id="workspace-b-user",
+                         principal_tenant_id="tenant-blue") == []
 
 
 def test_bge_candidates_are_filtered_before_scoring_and_top_k(tmp_path, monkeypatch):
@@ -130,7 +144,9 @@ def test_bge_candidates_are_filtered_before_scoring_and_top_k(tmp_path, monkeypa
         ("foreign.pdf", "bgeworkspace foreign semantic candidate."),
         ("owned.pdf", "bgeworkspace owned semantic candidate."),
     ])
-    create_collection(database, "workspace-b", "workspace-b-user")
+    create_collection(database, "workspace-b", "workspace-owner", tenant_id="tenant-red")
+    grant_collection_access(database, "workspace-b", "tenant-red", "workspace-b-user", "reader",
+                            granted_by="workspace-owner")
     conn = open_database(database)
     try:
         versions = {row["sha256"]: row["version_id"] for row in conn.execute(
@@ -153,9 +169,11 @@ def test_bge_candidates_are_filtered_before_scoring_and_top_k(tmp_path, monkeypa
     monkeypatch.setattr(semantic, "_load", lambda _database, _artifact: bundle)
     monkeypatch.setattr(semantic, "_encode", lambda _texts: np.asarray([[1.0, 0.0]], dtype=np.float32))
 
-    local_result = bge_search(database, "bgeworkspace", limit=1, principal_id="local-dev")
-    assert [row["sha256"] for row in local_result] == [rows[1]["sha256"]]
-    assert bge_search(database, "bgeworkspace", limit=1, principal_id="no-access") == []
+    local_result = bge_search(database, "bgeworkspace", limit=1, principal_id="workspace-b-user",
+                              principal_tenant_id="tenant-red")
+    assert [row["sha256"] for row in local_result] == [rows[0]["sha256"]]
+    assert bge_search(database, "bgeworkspace", limit=1, principal_id="workspace-b-user",
+                      principal_tenant_id="tenant-blue") == []
 
 
 def test_direct_reads_and_mcp_tools_resources_share_collection_acl(tmp_path):

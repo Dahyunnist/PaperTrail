@@ -89,6 +89,20 @@ class P14FullRetrievalContextTests(unittest.TestCase):
             self.assertNotIn('"quote"', serialized)
             self.assertNotIn("failed shipments", serialized)
 
+    def test_persistent_run_keeps_index_and_never_overwrites_report(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            output = root / "p14-report.json"
+            work_dir = Path(".tmp/p14-persistent-contract")
+            with patch.object(runner, "ROOT", root):
+                report = runner.run(output, work_dir)
+
+                self.assertEqual(report["persistent_work_dir"], str(work_dir))
+                self.assertTrue((root / work_dir / "p14-retrieval.sqlite3").is_file())
+                self.assertTrue((root / work_dir / "selection.jsonl").is_file())
+                with self.assertRaises(FileExistsError):
+                    runner.run(output)
+
 
 if __name__ == "__main__":
     unittest.main()

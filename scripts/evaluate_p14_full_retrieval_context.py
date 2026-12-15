@@ -7,12 +7,15 @@ or measure abstention correctness.
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
 import sys
 import tempfile
 import time
+import uuid
+from contextlib import contextmanager
 from collections import defaultdict
 from pathlib import Path
 
@@ -58,10 +61,33 @@ def _load_inputs() -> tuple[dict, list[dict], str, str]:
     return manifest, rows, _sha(manifest_bytes), _sha(gold_bytes)
 
 
-def run(output_path: Path) -> dict:
+@contextmanager
+def _work_directory(path: Path | None):
+    if path is None:
+        with tempfile.TemporaryDirectory(prefix="papertrail-p14-full-retrieval-") as tmp_name:
+            yield Path(tmp_name)
+        return
+
+    temp_root = ROOT / ".tmp"
+    if temp_root.is_symlink():
+        raise ValueError("persistent P14 work root must not be a symlink")
+    temp_root.mkdir(parents=True, exist_ok=True)
+    candidate = (path if path.is_absolute() else ROOT / path).resolve()
+    resolved_root = temp_root.resolve()
+    if candidate == resolved_root or not candidate.is_relative_to(resolved_root):
+        raise ValueError("--work-dir must be a new directory inside repository .tmp")
+    if candidate.exists():
+        raise FileExistsError("--work-dir must be a unique, non-existing directory")
+    candidate.mkdir(parents=True, exist_ok=False)
+    yield candidate
+
+
+def run(output_path: Path, work_dir: Path | None = None) -> dict:
     manifest, rows, manifest_sha, gold_sha = _load_inputs()
-    with tempfile.TemporaryDirectory(prefix="papertrail-p14-full-retrieval-") as tmp_name:
-        temp = Path(tmp_name)
+    output_path = Path(output_path).resolve()
+    if output_path.exists():
+        raise FileExistsError("report output must be a unique, non-existing path")
+    with _work_directory(work_dir) as temp:
         sources_path = temp / "sources.yaml"
         sources_path.write_text(yaml.safe_dump({"roots": [{"id": "p13-synthetic",
                                                                "path": str(PDF_ROOT)}]}),
@@ -195,17 +221,31 @@ def run(output_path: Path) -> dict:
                 "answer_correctness_evaluated": False,
             },
             "cases": cases,
+            "persistent_work_dir": (
+                str(temp.relative_to(ROOT)) if temp.is_relative_to((ROOT / ".tmp").resolve()) else None
+            ),
             "sample_boundary": "12 道 P14 开发诊断题，4 份一页合成 PDF；仅评检索到原文 gold quote 的覆盖，不评答案、拒答、引用生成或泛化。",
         }
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with output_path.open("x", encoding="utf-8") as stream:
+        stream.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     return report
 
 
 if __name__ == "__main__":
-    target = ROOT / "reports/p14-full-retrieval-context-2026-12-02.json"
-    result = run(target)
+    parser = argparse.ArgumentParser(description="Run frozen P14 retrieval-only diagnostics.")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--work-dir", type=Path,
+                        help="retain index and selection files in a unique repository .tmp directory")
+    args = parser.parse_args()
+    target = args.output or ROOT / f"reports/p14-full-retrieval-context-{uuid.uuid4().hex}.json"
+    if not target.is_absolute():
+        target = ROOT / target
+    if not target.resolve().is_relative_to((ROOT / "reports").resolve()):
+        parser.error("--output must be inside reports/")
+    result = run(target, args.work_dir)
     print(json.dumps({"status": result["status"], "question_count": result["question_count"],
                       "model_calls": result["model_calls"], "metrics": result["metrics"],
-                      "repair_candidates": result["repair_candidates"], "report": str(target)},
+                      "repair_candidates": result["repair_candidates"],
+                      "persistent_work_dir": result["persistent_work_dir"], "report": str(target)},
                      ensure_ascii=False))

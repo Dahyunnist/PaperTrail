@@ -97,20 +97,21 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
             recent = [dict(row) for row in conn.execute(
                 "SELECT c.conversation_id,c.title,c.updated_at,COUNT(t.turn_id) AS turns "
                 "FROM qa_conversations c LEFT JOIN qa_turns t ON t.conversation_id=c.conversation_id "
-                "WHERE c.owner_id=? GROUP BY c.conversation_id "
-                "ORDER BY c.updated_at DESC LIMIT 8", (g.principal.user_id,))]
+                "WHERE c.owner_id=? AND c.tenant_id IS ? GROUP BY c.conversation_id "
+                "ORDER BY c.updated_at DESC LIMIT 8", (g.principal.user_id, g.principal.tenant_id))]
         finally:
             conn.close()
         conversation_id = request.args.get("conversation_id", "")
         try:
-            turns = (conversation_history(app.config["DATABASE"], conversation_id, g.principal.user_id)
+            turns = (conversation_history(app.config["DATABASE"], conversation_id, g.principal.user_id, g.principal.tenant_id)
                      if conversation_id else [])
         except ValueError:
             abort(404)
         comparison_id = request.args.get("comparison_id", "")
         return render_template(
             "index.html", csrf_token=session["_csrf"], stats=dashboard_stats(app.config["DATABASE"]),
-            documents=library_documents(app.config["DATABASE"], g.principal.user_id),
+            documents=library_documents(app.config["DATABASE"], g.principal.user_id,
+                                        g.principal.tenant_id),
             uploads=list_uploads(app.config["DATABASE"], g.principal.user_id),
             notes=search_notes(app.config["DATABASE"], request.args.get("note_q", "")),
             note_query=request.args.get("note_q", ""), recent_conversations=recent,
@@ -200,7 +201,7 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
     @app.get("/api/answer-eval/<conversation_id>.jsonl")
     def answer_eval_export(conversation_id: str) -> Any:
         try:
-            turns = conversation_history(app.config["DATABASE"], conversation_id, g.principal.user_id)
+            turns = conversation_history(app.config["DATABASE"], conversation_id, g.principal.user_id, g.principal.tenant_id)
         except ValueError:
             abort(404)
         if not turns:
@@ -262,8 +263,8 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
             owned_turn = conn.execute(
                 "SELECT t.turn_id FROM qa_turns t JOIN qa_conversations c "
                 "ON c.conversation_id=t.conversation_id "
-                "WHERE t.turn_id=? AND c.conversation_id=? AND c.owner_id=?",
-                (turn_id, conversation_id, g.principal.user_id)).fetchone()
+                "WHERE t.turn_id=? AND c.conversation_id=? AND c.owner_id=? AND c.tenant_id IS ?",
+                (turn_id, conversation_id, g.principal.user_id, g.principal.tenant_id)).fetchone()
         finally:
             conn.close()
         if not owned_turn:
@@ -289,7 +290,8 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
             result = ask(app.config["DATABASE"], request.form.get("question", ""),
                          request.form.get("conversation_id") or None,
                          limit=app.config["QA_LIMIT"], mode=app.config["QA_MODE"],
-                         principal_id=g.principal.user_id)
+                         principal_id=g.principal.user_id,
+                         principal_tenant_id=g.principal.tenant_id)
             flash("已保存本轮问题与逐条核验的原文摘录。" if result["claims"] else
                   "未找到通过文件版本和页码核验的证据，系统已拒答。", "success" if result["claims"] else "warning")
             return redirect(url_for("home", conversation_id=result["conversation_id"]) + "#assistant")
@@ -369,7 +371,8 @@ def create_app(database: Path | str = Path(".local/papertrail.sqlite3"),
         try:
             result = compare_papers(app.config["DATABASE"], request.form.get("topic", ""),
                                    request.form.get("claim", ""), 8,
-                                   principal_id=g.principal.user_id)
+                                   principal_id=g.principal.user_id,
+                                   principal_tenant_id=g.principal.tenant_id)
             flash(f"已找到 {result['paper_count']} 篇论文的候选证据；立场尚未分类。", "success")
             return redirect(url_for("home", comparison_id=result["comparison_id"]) + "#compare")
         except ValueError as exc:

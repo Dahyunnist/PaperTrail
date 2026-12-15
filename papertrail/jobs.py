@@ -85,6 +85,24 @@ def recent_jobs(database: Path, limit: int = 10, owner_id: str = "local-dev") ->
     return [job for job_id in ids if (job := get_job(database, job_id, owner_id))]
 
 
+def _index_result_summary(result: dict[str, Any]) -> dict[str, int | float]:
+    """Expose aggregate indexing counters without paths or source text."""
+    numeric_fields = (
+        "selected", "added", "duplicates", "sections", "chunks", "low_text_documents",
+        "reused_pages", "reparsed_pages", "extracted_pages", "layout_parsed_pages",
+        "layout_reused_pages", "elapsed_ms",
+    )
+    summary: dict[str, int | float] = {}
+    for field in numeric_fields:
+        value = result.get(field)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            summary[field] = value
+    issues = result.get("issues")
+    if isinstance(issues, list):
+        summary["issue_count"] = len(issues)
+    return summary
+
+
 def _wake(database: Path) -> None:
     key = str(database.resolve())
     with _LOCK:
@@ -130,6 +148,13 @@ def _run(database: Path, event: threading.Event) -> None:
             issues = result.get("issues", [])
             state = "succeeded" if not issues else "succeeded_with_issues"
             error = json.dumps(issues, ensure_ascii=False) if issues else None
+            with _connect(database) as conn:
+                row_progress = conn.execute("SELECT progress_json FROM index_jobs WHERE job_id=?",
+                                             (job_id,)).fetchone()
+                progress_data = json.loads(row_progress[0]) if row_progress else {}
+                progress_data["index_summary"] = _index_result_summary(result)
+                conn.execute("UPDATE index_jobs SET progress_json=?,updated_at=? WHERE job_id=?",
+                             (json.dumps(progress_data, ensure_ascii=False), _now(), job_id))
             if payload.get("upload_id"):
                 upload_id = payload["upload_id"]
                 upload = _upload_row(database, upload_id)

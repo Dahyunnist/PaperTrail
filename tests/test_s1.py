@@ -11,6 +11,7 @@ from papertrail.audit import _hash
 from papertrail.s1_index import (_reading_order_blocks, _title_from_pdf, database_summary,
                                 index_selection, inspect_document, parse_pdf, search, PARSER_VERSION)
 from papertrail.retrieval import build_vector_index, hybrid_search, retrieve, vector_search
+from papertrail.qa import _attach_parent_context
 
 
 def _pdf(path: Path, second_page: str = "latepagekeyword appears on the second physical page.") -> None:
@@ -389,3 +390,32 @@ def test_ocr_fallback_records_unavailable_engine(tmp_path, monkeypatch):
     assert parsed.low_text_pages == [1]
     assert not parsed.ocr_pages
     assert "Tesseract is not installed" in parsed.ocr_errors[0]
+
+
+def test_parent_context_is_acl_scoped_and_keeps_child_hit(tmp_path):
+    root = tmp_path / "parent-corpus"
+    root.mkdir()
+    source = root / "parent.pdf"
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((40, 50), "Parent Context Synthetic Paper", fontsize=16)
+    body = "evidence " * 350 + "childtarget " + "evidence " * 100
+    body += "PARENT_FOLLOWUP_MARKER " + "context " * 220
+    page.insert_textbox(fitz.Rect(40, 90, 550, 760), body, fontsize=7)
+    doc.save(source)
+    doc.close()
+    sources = tmp_path / "sources.yaml"
+    sources.write_text(yaml.safe_dump({"roots": [{"id": "root", "path": str(root),
+                                                   "kinds": ["pdf"]}]}), encoding="utf-8")
+    selection = tmp_path / "selection.jsonl"
+    selection.write_text(json.dumps({"root_id": "root", "file_name": source.name,
+                                     "sha256": _hash(source), "kind": "pdf",
+                                     "source_type": "original_pdf"}) + "\n", encoding="utf-8")
+    database = tmp_path / "parent.sqlite3"
+    index_selection(database, sources, selection)
+    hits = search(database, "childtarget", limit=3, source_type="original_pdf")
+    assert hits
+    _attach_parent_context(database, hits, "local-dev")
+    assert any("PARENT_FOLLOWUP_MARKER" in row.get("parent_context", "") for row in hits)
+    _attach_parent_context(database, hits, "other-tenant")
+    assert all("parent_context" not in row for row in hits)

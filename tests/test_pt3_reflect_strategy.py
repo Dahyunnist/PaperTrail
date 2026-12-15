@@ -68,6 +68,46 @@ def test_reflect_can_be_disabled_without_changing_screen_or_rerank_arm():
     assert calls == []
 
 
+def test_screen_candidates_cover_later_pages_and_map_ids_back_to_rows(monkeypatch):
+    import json
+    import papertrail.qa as qa
+
+    monkeypatch.setenv("PAPERTRAIL_LLM_PROVIDER", "openai-compatible")
+    rows = [{"chunk_id": f"page-1-{index}", "sha256": "a" * 64, "pdf_page": 1,
+             "title": "Synthetic paper", "text": "Relevant synthetic evidence."}
+            for index in range(10)]
+    rows.extend({"chunk_id": f"page-{page}", "sha256": f"{page:064x}", "pdf_page": page,
+                 "title": "Synthetic paper", "text": "Relevant synthetic evidence."}
+                for page in range(2, 14))
+    captured = {}
+
+    def fake_chat(_model, _system, prompt, **_kwargs):
+        payload = json.loads(prompt)
+        captured["candidates"] = payload["candidates"]
+        selected = next(index for index, item in enumerate(payload["candidates"])
+                        if item["page"] == 7)
+        return {"relevant_ids": [selected], "targeted_query": "", "sufficient": True}
+
+    monkeypatch.setattr(qa, "chat_json", fake_chat)
+    result = qa._screen_evidence("What evidence supports this?", rows, "test-model")
+
+    assert any(item["page"] == 7 for item in captured["candidates"])
+    assert result["relevant_ids"] == [15]
+
+
+def test_screen_selection_keeps_all_chunks_from_selected_page():
+    rows = [
+        {"chunk_id": "page-a-1", "sha256": "a" * 64, "pdf_page": 1},
+        {"chunk_id": "page-a-2", "sha256": "a" * 64, "pdf_page": 1},
+        {"chunk_id": "page-b-1", "sha256": "b" * 64, "pdf_page": 2},
+    ]
+    result = _reflect_evidence("q", rows, "fake", lambda *args: [], 12,
+        enabled=False,
+        screen_fn=_screen([_reply(sufficient=True, ids=[0])]))
+
+    assert result["screen"]["selected_chunk_ids"] == {"page-a-1", "page-a-2"}
+
+
 def test_cli_exposes_reflect_arm_independently_from_retrieval_mode():
     from papertrail.cli import _parser
 
