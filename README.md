@@ -50,3 +50,7 @@ python -m papertrail web --db .local/papertrail.sqlite3 --sources .local/sources
 运行 `python -m scripts.demo_verified_turns`，默认 BM25。演示使用合成 PDF，核对换版后的页码、旧引用失效和证据不足时的拒答。
 
 [演示指南](docs/demo.md) · [架构审计](docs/architecture-audit.md) · [评测记录](reports/upgrade-evaluation/)
+
+### 公开论文小样本复现
+
+使用 [投递前验收记录](reports/resume-readiness/README.md) 中的离线命令复现公开论文导入、带页码摘录、追问、拒答和撤权。检索报告覆盖 3 篇已揭盲论文、10 题。生成结果单列，未经独立人工核验，不报告答案准确率。代码和实验范围见 [证据表](docs/resume-evidence.md)。
