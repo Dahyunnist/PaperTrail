@@ -233,7 +233,7 @@ def parse_pdf(path: Path, source_type: str, ocr_fallback: bool = False,
         doi_candidates = sorted({m.rstrip(".,;)").casefold() for m in DOI_RE.findall("\n".join(page_texts[:2]))})
         ocr_pages: list[int] = []
         ocr_errors: list[str] = []
-        ocr_text_by_page: dict[int, Any] = {}
+        ocr_layouts: dict[int, dict[str, Any]] = {}
         if ocr_fallback:
             for page_no, page in enumerate(doc, 1):
                 if len(WORD_RE.findall(page_texts[page_no - 1])) >= 12:
@@ -242,9 +242,10 @@ def parse_pdf(path: Path, source_type: str, ocr_fallback: bool = False,
                     textpage = page.get_textpage_ocr(language="eng", dpi=200, full=True)
                     recognized = page.get_text("text", textpage=textpage)
                     if len(WORD_RE.findall(recognized)) >= 12:
+                        # TextPage holds a weak reference to this page. Materialize before iterating again.
+                        ocr_layouts[page_no] = page.get_text("dict", textpage=textpage, sort=True)
                         page_texts[page_no - 1] = recognized
                         ocr_pages.append(page_no)
-                        ocr_text_by_page[page_no] = textpage
                 except Exception as exc:
                     ocr_errors.append(f"PDF 第 {page_no} 页：{type(exc).__name__}: {exc}")
         layout_cache = page_layout_cache or {}
@@ -256,12 +257,14 @@ def parse_pdf(path: Path, source_type: str, ocr_fallback: bool = False,
         layout_reused_pages = 0
         current_section = "Document"
         for page_no, page in enumerate(doc, 1):
-            origin = "ocr_derived" if page_no in ocr_text_by_page else "native_text"
+            origin = "ocr_derived" if page_no in ocr_layouts else "native_text"
             source_sha = _raw_page_fingerprint(page_texts[page_no - 1])
             page_source_sha256[page_no] = source_sha
             section_before = current_section
             cached = layout_cache.get(page_no)
-            layout_dict = page.get_text("dict", textpage=ocr_text_by_page.get(page_no), sort=True)
+            layout_dict = ocr_layouts.pop(page_no, None)
+            if layout_dict is None:
+                layout_dict = page.get_text("dict", textpage=None, sort=True)
             layout_sha = _layout_page_fingerprint(page, layout_dict)
             page_layout_sha256[page_no] = layout_sha
             if (cached and cached.get("source_text_sha256") == source_sha
@@ -275,7 +278,7 @@ def parse_pdf(path: Path, source_type: str, ocr_fallback: bool = False,
                 layout_reused_pages += 1
             else:
                 page_blocks, current_section = _extract_layout_page(
-                    page, page_no, current_section, origin, ocr_text_by_page.get(page_no), layout_dict)
+                    page, page_no, current_section, origin, None, layout_dict)
                 layout_parsed_pages += 1
             raw_page_blocks[page_no] = page_blocks
             page_section_states[page_no] = (section_before, current_section)
