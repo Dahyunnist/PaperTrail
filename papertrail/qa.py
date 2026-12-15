@@ -408,8 +408,9 @@ def _hosted_json_prompt(system: str, payload: dict[str, Any]) -> str:
         evidence = payload.get("evidence") or payload.get("candidates")
         if isinstance(evidence, list) and len(evidence) > 1:
             covered = {value for item in evidence for value in item.get("subquestion_ids", [])}
+            cited = {i for claim in payload.get("claims", []) for i in claim.get("evidence_ids", [])}
             removable = next((index for index in range(len(evidence) - 1, -1, -1)
-                              if covered.issubset(
+                              if evidence[index].get("id") not in cited and covered.issubset(
                                   {value for row_index, item in enumerate(evidence) if row_index != index
                                    for value in item.get("subquestion_ids", [])})), None)
             if removable is not None:
@@ -716,7 +717,7 @@ def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
                 break
             ids = item.get("evidence_ids")
             if (not isinstance(ids, list) or not ids or any(
-                    not isinstance(value, int) or isinstance(value, bool) or value < 0 or value >= len(evidence)
+                    not isinstance(value, int) or isinstance(value, bool) or value not in {source["id"] for source in sources}
                     for value in ids)):
                 schema_error = f"claims[{index}] evidence_ids 超出有效引用范围"
                 break
@@ -736,7 +737,7 @@ def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
                           "question": question, "subquestions": subquestions if decomposed else [],
                           "evidence": sources, "previous_claims": raw_claims,
                           "validation_error": schema_error,
-                          "valid_evidence_ids": list(range(len(sources))),
+                          "valid_evidence_ids": [source["id"] for source in sources],
                           "valid_subquestion_ids": list(range(len(subquestions))) if decomposed else [],
                           "output": {"claims": [output_claim]}}
         repaired = chat_json(model, repair_system,
@@ -753,7 +754,7 @@ def _synthesize_local(question: str, evidence: list[dict[str, Any]], model: str,
             raise RuntimeError("模型 claim 格式错误")
         ids = item.get("evidence_ids")
         if (not isinstance(ids, list) or not ids or any(not isinstance(value, int) or isinstance(value, bool)
-                                                       or value < 0 or value >= len(evidence) for value in ids)):
+                                                       or value not in {source["id"] for source in sources} for value in ids)):
             raise RuntimeError("模型 claim 缺少有效证据引用")
         claim = {"text": item["text"].strip(), "evidence_ids": list(dict.fromkeys(ids))}
         if decomposed:
@@ -1160,6 +1161,8 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
             rejected_claim_count = reviewed_claim_count - len(generated_claims)
         except (RuntimeError, ValueError) as exc:
             synthesis_error = str(exc)
+    if model and not generated_claims:
+        coverage_complete = False
     if len(subquestions) > 1:
         covered_subquestions, missing_subquestions, coverage_complete = _verified_subquestion_coverage(
             subquestions, covered_subquestions, missing_evidence_subquestions, coverage_complete)
@@ -1254,7 +1257,7 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
             "retrieved_pages": len(set(retrieval_pages)),
             "screen_selected_pages": len(set(screen_selected_pages)),
             "evidence_pages": len({(item["sha256"], item["pdf_page"]) for item in evidence}),
-            "coverage_complete": coverage_complete if model and evidence else None,
+            "coverage_complete": coverage_complete if coverage_assessed else None,
             "coverage_gaps": coverage_gaps,
             "coverage_requirements": coverage_requirements,
             "subquestions": subquestions,

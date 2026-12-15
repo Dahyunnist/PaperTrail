@@ -876,3 +876,33 @@ def test_same_user_cannot_reuse_conversation_across_tenants(tmp_path, monkeypatc
     monkeypatch.setattr(qa, "chat_json", lambda *a, **kw: pytest.fail("planned before authorization"))
     with pytest.raises(ValueError, match="conversation not found"):
         ask(db, "Compare both studies", cid, principal_id="reader", principal_tenant_id="blue")
+
+
+def test_empty_generation_never_reports_full_coverage(tmp_path, monkeypatch):
+    from papertrail import qa
+    db, _ = _indexed_db(tmp_path)
+    monkeypatch.setenv("PAPERTRAIL_LLM_MODEL", "fixture")
+    monkeypatch.setattr(qa, "_screen_evidence", lambda *args: {
+        "relevant_ids": [0], "targeted_query": "", "sufficient": True, "usage": {}})
+    monkeypatch.setattr(qa, "_synthesize_local", lambda *args: {"claims": [], "usage": {}})
+    result = qa.ask(db, "What does CTGAN evaluate?")
+    assert result["completion_state"] == "refused"
+    assert result["usage"]["_diagnostics"]["evidence_pages"] > 0
+    assert result["usage"]["_diagnostics"]["coverage_complete"] is not True
+
+
+def test_reject_citation_omitted_by_prompt_budget(monkeypatch):
+    from papertrail import qa
+    from papertrail.local_llm import provider_request_budget
+    monkeypatch.setenv("PAPERTRAIL_LLM_PROVIDER", "openai-compatible")
+    evidence = [dict(title="Example", pdf_page=i + 1, quote="x" * 315) for i in range(8)]
+
+    def fake(model, system, prompt, **kwargs):
+        payload = json.loads(prompt)
+        assert 7 not in {s["id"] for s in payload["evidence"]}
+        assert "claims" not in payload, "review should not see an impossible citation"
+        return {"claims": [{"text": "Example claim", "evidence_ids": [7]}]}
+
+    monkeypatch.setattr(qa, "chat_json", fake)
+    with provider_request_budget(2, disable_retries=True), pytest.raises(RuntimeError):
+        qa._synthesize_local("What is the result?", evidence, "fixture")
