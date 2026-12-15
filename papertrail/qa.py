@@ -1001,6 +1001,9 @@ def _ask(database: Path, question: str, conversation_id: str | None = None,
     subquestion_terms = [{term for term in re.findall(r"[\w]+", value.casefold())
                           if term not in QUESTION_STOPWORDS and len(term) > 1}
                          for value in subquestions]
+    # A question word alone cannot support a verified excerpt.
+    if not model:
+        query_terms.difference_update({"where", "who", "whose", "whom"})
     minimum_overlap = 0 if model else 1
     for result_rank, row in enumerate(result_rows, 1):
         screen_selected = bool(model and screen and

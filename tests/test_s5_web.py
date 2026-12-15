@@ -390,3 +390,39 @@ def test_same_user_in_other_tenant_cannot_list_export_or_review(tmp_path):
     assert client.get(f"/api/answer-eval/{cid}.jsonl").status_code == 404
     assert client.post(f"/qa/{cid}/{turn['turn_id']}/review",
                        data={"_csrf": _csrf(home), "rating": "good"}).status_code == 404
+
+
+def test_public_workbench_verified_followup_and_revocation(tmp_path, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    from papertrail.qa import conversation_history
+    from scripts.readiness_public import MANIFEST, load, sha
+
+    monkeypatch.delenv("PAPERTRAIL_LLM_MODEL", raising=False)
+    db = tmp_path / "web.sqlite3"
+    client = _local_demo_app(db, tmp_path / "uploads").test_client()
+    source = load(MANIFEST)["sources"][0]
+    pdf = Path(source["local_pdf"])
+    assert sha(pdf) == source["local_pdf_sha256"]
+    token = _csrf(client.get("/"))
+    upload = client.post("/uploads", data={"_csrf": token,
+                         "pdf": (io.BytesIO(pdf.read_bytes()), pdf.name)}, follow_redirects=True)
+    assert _wait_for_job(client, upload)["state"] == "succeeded"
+
+    def ask(question, cid=""):
+        resp = client.post("/ask", data={"_csrf": token, "conversation_id": cid,
+                                         "question": question}, follow_redirects=True)
+        assert resp.status_code == 200
+        return parse_qs(urlsplit(resp.request.url).query)["conversation_id"][0]
+
+    cid = ask("How should researchers disseminate research to their intended audience?")
+    assert ask("Which audience?", cid) == cid
+    turns = conversation_history(db, cid)
+    assert len(turns) == 2
+    for turn in turns:
+        ref = turn["claims"][0]["evidence"]
+        assert ref["pdf_page"] > 0 and ref["sha256"] == source["local_pdf_sha256"]
+    missing = ask("Where is zephyriumXYZ90248?")
+    assert not conversation_history(db, missing)[0]["claims"]
+    uid = list_uploads(db)[0]["upload_id"]
+    client.post(f"/uploads/{uid}/delete", data={"_csrf": token})
+    assert client.get("/", query_string={"conversation_id": cid}).status_code == 404

@@ -1,0 +1,569 @@
+{
+  "scope": "exposed_development_retrieval_only",
+  "external_calls": 0,
+  "manifest": "8850a682195d2860c4a4026fc8e24bf1358dae3c89789ed9ea220ca55ba8ef3d",
+  "questions": "649461b0d1303363218364ed1677a873c59a62984086d57557199d96f586be4b",
+  "labels": "1e24ad54e66da7159bade793ee2513903c8c73ed95cc10034e3d836fc7863df4",
+  "arms": {
+    "bm25": {
+      "cases": [
+        {
+          "id": "PT7-01",
+          "ms": 133.14,
+          "status": "success",
+          "page": [
+            null
+          ],
+          "chunk": [
+            null
+          ]
+        },
+        {
+          "id": "PT7-02",
+          "ms": 34.54,
+          "status": "success",
+          "page": [
+            2
+          ],
+          "chunk": [
+            6
+          ]
+        },
+        {
+          "id": "PT7-03",
+          "ms": 34.47,
+          "status": "success",
+          "page": [
+            1
+          ],
+          "chunk": [
+            1
+          ]
+        },
+        {
+          "id": "PT7-04",
+          "ms": 33.37,
+          "status": "success",
+          "page": [
+            null,
+            2
+          ],
+          "chunk": [
+            null,
+            5
+          ]
+        },
+        {
+          "id": "PT7-05",
+          "ms": 39.85,
+          "status": "success",
+          "page": [
+            null,
+            null
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        },
+        {
+          "id": "PT7-06",
+          "ms": 39.54,
+          "status": "success",
+          "page": [],
+          "chunk": []
+        },
+        {
+          "id": "DEV-7",
+          "ms": 37.49,
+          "status": "success",
+          "page": [
+            2
+          ],
+          "chunk": [
+            null
+          ]
+        },
+        {
+          "id": "DEV-8",
+          "ms": 36.83,
+          "status": "success",
+          "page": [
+            2,
+            null
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        },
+        {
+          "id": "DEV-9",
+          "ms": 39.13,
+          "status": "success",
+          "page": [
+            7,
+            6
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        },
+        {
+          "id": "DEV-10",
+          "ms": 43.75,
+          "status": "success",
+          "page": [
+            3,
+            2
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        }
+      ],
+      "p50": 38.31,
+      "p95": 133.14,
+      "page": {
+        "slots": 14,
+        "answerable": 9,
+        "mrr10": 0.40741,
+        "recall5": 0.5,
+        "full5": 4,
+        "recall10": 0.64286,
+        "full10": 5
+      },
+      "chunk": {
+        "slots": 14,
+        "answerable": 9,
+        "mrr10": 0.15185,
+        "recall5": 0.14286,
+        "full5": 1,
+        "recall10": 0.21429,
+        "full10": 2
+      }
+    },
+    "bge": {
+      "cases": [
+        {
+          "id": "PT7-01",
+          "ms": 23338.86,
+          "status": "success",
+          "page": [
+            9
+          ],
+          "chunk": [
+            null
+          ]
+        },
+        {
+          "id": "PT7-02",
+          "ms": 29.42,
+          "status": "success",
+          "page": [
+            5
+          ],
+          "chunk": [
+            5
+          ]
+        },
+        {
+          "id": "PT7-03",
+          "ms": 31.29,
+          "status": "success",
+          "page": [
+            4
+          ],
+          "chunk": [
+            8
+          ]
+        },
+        {
+          "id": "PT7-04",
+          "ms": 37.0,
+          "status": "success",
+          "page": [
+            null,
+            3
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        },
+        {
+          "id": "PT7-05",
+          "ms": 34.68,
+          "status": "success",
+          "page": [
+            1,
+            null
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        },
+        {
+          "id": "PT7-06",
+          "ms": 36.5,
+          "status": "success",
+          "page": [],
+          "chunk": []
+        },
+        {
+          "id": "DEV-7",
+          "ms": 38.93,
+          "status": "success",
+          "page": [
+            1
+          ],
+          "chunk": [
+            1
+          ]
+        },
+        {
+          "id": "DEV-8",
+          "ms": 25.66,
+          "status": "success",
+          "page": [
+            null,
+            9
+          ],
+          "chunk": [
+            null,
+            9
+          ]
+        },
+        {
+          "id": "DEV-9",
+          "ms": 28.5,
+          "status": "success",
+          "page": [
+            null,
+            2
+          ],
+          "chunk": [
+            null,
+            2
+          ]
+        },
+        {
+          "id": "DEV-10",
+          "ms": 32.39,
+          "status": "success",
+          "page": [
+            5,
+            2
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        }
+      ],
+      "p50": 33.535,
+      "p95": 23338.86,
+      "page": {
+        "slots": 14,
+        "answerable": 9,
+        "mrr10": 0.44506,
+        "recall5": 0.57143,
+        "full5": 4,
+        "recall10": 0.71429,
+        "full10": 5
+      },
+      "chunk": {
+        "slots": 14,
+        "answerable": 9,
+        "mrr10": 0.21512,
+        "recall5": 0.21429,
+        "full5": 2,
+        "recall10": 0.35714,
+        "full10": 3
+      }
+    },
+    "hybrid_bge": {
+      "cases": [
+        {
+          "id": "PT7-01",
+          "ms": 46.68,
+          "status": "success",
+          "page": [
+            10
+          ],
+          "chunk": [
+            10
+          ]
+        },
+        {
+          "id": "PT7-02",
+          "ms": 37.48,
+          "status": "success",
+          "page": [
+            2
+          ],
+          "chunk": [
+            4
+          ]
+        },
+        {
+          "id": "PT7-03",
+          "ms": 38.96,
+          "status": "success",
+          "page": [
+            1
+          ],
+          "chunk": [
+            1
+          ]
+        },
+        {
+          "id": "PT7-04",
+          "ms": 35.62,
+          "status": "success",
+          "page": [
+            null,
+            2
+          ],
+          "chunk": [
+            null,
+            3
+          ]
+        },
+        {
+          "id": "PT7-05",
+          "ms": 37.28,
+          "status": "success",
+          "page": [
+            4,
+            null
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        },
+        {
+          "id": "PT7-06",
+          "ms": 32.78,
+          "status": "success",
+          "page": [],
+          "chunk": []
+        },
+        {
+          "id": "DEV-7",
+          "ms": 33.71,
+          "status": "success",
+          "page": [
+            1
+          ],
+          "chunk": [
+            3
+          ]
+        },
+        {
+          "id": "DEV-8",
+          "ms": 32.25,
+          "status": "success",
+          "page": [
+            7,
+            null
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        },
+        {
+          "id": "DEV-9",
+          "ms": 37.76,
+          "status": "success",
+          "page": [
+            8,
+            5
+          ],
+          "chunk": [
+            8,
+            5
+          ]
+        },
+        {
+          "id": "DEV-10",
+          "ms": 34.66,
+          "status": "success",
+          "page": [
+            2,
+            1
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        }
+      ],
+      "p50": 36.45,
+      "p95": 46.68,
+      "page": {
+        "slots": 14,
+        "answerable": 9,
+        "mrr10": 0.52143,
+        "recall5": 0.57143,
+        "full5": 4,
+        "recall10": 0.78571,
+        "full10": 6
+      },
+      "chunk": {
+        "slots": 14,
+        "answerable": 9,
+        "mrr10": 0.2463,
+        "recall5": 0.35714,
+        "full5": 3,
+        "recall10": 0.5,
+        "full10": 5
+      }
+    },
+    "hybrid_bge_dense_rerank": {
+      "cases": [
+        {
+          "id": "PT7-01",
+          "ms": 49.72,
+          "status": "success",
+          "page": [
+            5
+          ],
+          "chunk": [
+            null
+          ]
+        },
+        {
+          "id": "PT7-02",
+          "ms": 47.27,
+          "status": "success",
+          "page": [
+            2
+          ],
+          "chunk": [
+            2
+          ]
+        },
+        {
+          "id": "PT7-03",
+          "ms": 52.81,
+          "status": "success",
+          "page": [
+            3
+          ],
+          "chunk": [
+            7
+          ]
+        },
+        {
+          "id": "PT7-04",
+          "ms": 59.78,
+          "status": "success",
+          "page": [
+            null,
+            3
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        },
+        {
+          "id": "PT7-05",
+          "ms": 54.73,
+          "status": "success",
+          "page": [
+            1,
+            null
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        },
+        {
+          "id": "PT7-06",
+          "ms": 54.74,
+          "status": "success",
+          "page": [],
+          "chunk": []
+        },
+        {
+          "id": "DEV-7",
+          "ms": 54.81,
+          "status": "success",
+          "page": [
+            1
+          ],
+          "chunk": [
+            1
+          ]
+        },
+        {
+          "id": "DEV-8",
+          "ms": 50.55,
+          "status": "success",
+          "page": [
+            null,
+            5
+          ],
+          "chunk": [
+            null,
+            5
+          ]
+        },
+        {
+          "id": "DEV-9",
+          "ms": 52.94,
+          "status": "success",
+          "page": [
+            null,
+            1
+          ],
+          "chunk": [
+            null,
+            1
+          ]
+        },
+        {
+          "id": "DEV-10",
+          "ms": 52.38,
+          "status": "success",
+          "page": [
+            5,
+            2
+          ],
+          "chunk": [
+            null,
+            null
+          ]
+        }
+      ],
+      "p50": 52.875,
+      "p95": 59.78,
+      "page": {
+        "slots": 14,
+        "answerable": 9,
+        "mrr10": 0.56296,
+        "recall5": 0.71429,
+        "full5": 5,
+        "recall10": 0.71429,
+        "full10": 5
+      },
+      "chunk": {
+        "slots": 14,
+        "answerable": 9,
+        "mrr10": 0.31587,
+        "recall5": 0.28571,
+        "full5": 2,
+        "recall10": 0.35714,
+        "full10": 3
+      }
+    }
+  }
+}
